@@ -1,8 +1,8 @@
 # Roadmap to the first CPAN release
 
-This is a proposal. The command names and workflow below describe the
-intended interface. See the [current build instructions](README.md) for
-what works today.
+This document records the original proposal. For current instructions,
+see [development](README.md), [bridge refresh](refresh-bridge.md),
+[Windows](windows.md) and the [release checklist](release.md).
 
 The goal is for an author to turn a C function into a distributable Perl
 module. Recipients should be able to call it with Perl::Pure::Native and

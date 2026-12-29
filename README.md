@@ -1,10 +1,62 @@
 # Perl::Pure::Native
 
-Call a C function that transforms bytes using a prebuilt Perl bridge.
-The module bundles bridges for Linux and macOS on amd64 and arm64.
+Call a C function from Perl with one byte string in and one byte string out.
+Write ordinary C using standard headers. You can ship the compiled code in
+a Perl module so your users need no compiler or separate copy of your library.
 
-Compile just [reverse.c](eg/reverse.c) with a C compiler. It uses
-standard C headers and exports a single function named `reverse`.
+Perl::Pure::Native includes a prebuilt bridge for Linux and macOS on amd64
+and arm64, and for Strawberry Perl on Windows amd64. It requires Perl 5.24
+or later and core modules.
+
+## Package a C function
+
+Start with [reverse.c](eg/reverse.c). After installing Perl::Pure::Native,
+run this command from the example directory.
+
+```sh
+perl-pure-native --module My::App::Images reverse.c
+```
+
+This compiles for the current platform and writes `lib/My/App/Images.pm`.
+Run [embedded.pl](eg/embedded.pl) with `perl -Ilib embedded.pl hello`.
+
+```perl
+use v5.24;
+use My::App::Images;
+use Perl::Pure::Native;
+
+my $lib = Perl::Pure::Native->load(My::App::Images::images());
+my $reverse = $lib->function('reverse');
+say $reverse->('hello');  # olleh
+```
+
+To try the command from a checkout, use
+`perl -Ilib script/perl-pure-native --module My::App::Images eg/reverse.c`
+from the repository root. If a Windows installer supplies only the
+extensionless script, use `perl -S perl-pure-native` with the installation's
+`bin` directory on `PATH`.
+
+## Ship to multiple platforms
+
+Build one shared library per target with your own toolchain. Package all
+the targets you want to ship in a single invocation. Each run replaces
+the generated module.
+
+```sh
+perl-pure-native --module My::App::Images \
+  --image darwin-arm64=out/mac/reverse.dylib \
+  --image linux-amd64=out/linux/reverse.so \
+  --image windows-amd64=out/windows/reverse.dll
+```
+
+The loader chooses the matching image at runtime. Any external libraries
+your code links against must also be available. See the
+[command documentation](script/perl-pure-native) for all target names.
+
+## Load a library directly
+
+For local development, you can also load a file. From a Linux or macOS
+checkout, run the example with these commands.
 
 ```sh
 cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
@@ -12,31 +64,30 @@ perl -Ilib eg/reverse.pl hello
 # olleh
 ```
 
-```perl
-use v5.24;
-use Perl::Pure::Native;
+On Windows, use `gcc -O3 -std=c11 -shared eg/reverse.c -o reverse.dll` and the same
+Perl command. In your application, pass the path to `load`.
 
+```perl
 my $lib = Perl::Pure::Native->load('./reverse.so');
-my $reverse = $lib->function('reverse');
-say $reverse->('hello');
 ```
 
-Every bound function must have this signature, with any exported name.
+## Calling convention
+
+Every exported function must have this signature, with any exported name.
 
 ```c
 size_t reverse(const unsigned char *in, size_t len,
                unsigned char *out, size_t capacity);
 ```
 
+Read up to `len` bytes and write at most `capacity` bytes (currently 16,385).
 Return the number of bytes written or `SIZE_MAX` for failure (`undef` in
-Perl). Empty output is valid. The bridge provides 16,385 bytes of output
-space. Compile the library once for each target you distribute to.
-Running it requires only the library, this module and core Perl modules.
+Perl). Empty output is valid. Both buffers expire on return.
 
 **Experimental.** Only bind trusted functions with the exact signature.
 An incompatible library or a buffer overrun can crash Perl.
 See the [development notes](develop/README.md) for compatibility,
-embedded libraries, tests and bridge rebuilds.
+tests and bridge rebuilds.
 
 ## See also
 

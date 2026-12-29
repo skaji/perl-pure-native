@@ -213,17 +213,38 @@ Perl::Pure::Native - Call native byte transformations using a bundled bridge
 
 =head1 SYNOPSIS
 
+Build a module for the current host with the installed command.
+
+  perl-pure-native --module My::App::Images reverse.c
+
+Call the function from Perl with C<lib> in C<@INC>.
+
+  use v5.24;
+  use My::App::Images;
   use Perl::Pure::Native;
 
-  my $lib = Perl::Pure::Native->load('./reverse.so');
+  my $lib = Perl::Pure::Native->load(My::App::Images::images());
   my $reverse = $lib->function('reverse');
   say $reverse->('hello');  # olleh
 
+Alternatively, load a shared library directly.
+
+  my $lib = Perl::Pure::Native->load('./reverse.so');
+
 =head1 DESCRIPTION
 
-This experimental module ships a prebuilt bridge for Linux and macOS
-on amd64 and arm64. Only load trusted libraries and bind functions
-whose exact C signature you know. A wrong signature can crash Perl.
+Perl::Pure::Native calls C functions that transform one byte string
+into another. The C code needs no Perl headers. The module includes a
+prebuilt bridge for each supported platform. Use L<perl-pure-native>
+to package one or more compiled libraries as Perl data. Recipients
+need Perl 5.24 or later, this module, core modules and any external
+libraries required by the application.
+
+B<Experimental.> Only use trusted libraries and functions whose
+exact signature you know. Loading an image can execute arbitrary
+native code. A wrong signature or an incompatible ABI can crash Perl.
+
+=head1 METHODS
 
 =head2 load
 
@@ -238,8 +259,14 @@ checks for packaging errors. It cannot establish trust.
 The default C<auto> loader tries a Linux memfd for embedded images,
 including the bridge, and falls back to a temporary file. Use C<file>
 to skip the memfd attempt before the first load. Paths are opened
-directly. Libraries remain loaded for the lifetime of the process.
-Loading and symbol lookup raise exceptions on failure.
+directly and relative paths are resolved from the working directory.
+The loader caches libraries by absolute path or image digest. Loading
+and symbol lookup raise exceptions on failure.
+
+On Windows, embedded DLLs stay in temporary directories while mapped.
+Use a trusted private temporary directory. The loader attempts cleanup
+during normal interpreter teardown. Abrupt termination can leave files
+behind.
 
 =head2 function
 
@@ -259,6 +286,22 @@ function's type or prevent buffer overruns.
 The code reference takes one byte string without the UTF-8 flag and
 returns bytes, including an empty string. A returned size greater than
 the capacity yields C<undef>. Invalid arguments raise an exception.
+
+=head1 PLATFORMS
+
+The bundled images support Linux and macOS on amd64 and arm64, and
+64-bit Strawberry Perl on Windows amd64. The loader checks dynamic
+loading support, byte order and integer and pointer widths. Taint mode
+and builds advertising C<-DPERL_RC_STACK> are unsupported. The Windows
+bridge expects a Perl executable that imports C<RunPerl> from a Perl
+DLL. Do not call it during global destruction.
+
+The same bridge is shared by multiple Perl releases. Compatibility
+checks cannot guarantee that a new Perl ABI will work.
+
+=head1 SEE ALSO
+
+L<perl-pure-native>, L<FFI::Platypus>, L<Affix>, L<P5NCI>
 
 =head1 ARTIFACT ATTESTATIONS
 

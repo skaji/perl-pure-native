@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
       - run: perl -V:version -V:archname
-      - run: prove -lr t
+      - run: prove -lr t xt
       - run: perl develop/build-bridge.pl
       - run: perl develop/embed-bridge.pl
       - run: prove -Inative-build/lib -Ilib -r xt
@@ -76,6 +76,7 @@ jobs:
           distribution: strawberry
           perl-version: '5.38'
       - run: perl -V:version -V:archname
+      - run: prove -lr t xt
       - run: prove -Inative-build/lib -Ilib -r xt
         env:
           PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
@@ -122,18 +123,43 @@ jobs:
           echo "archive=${archive[0]}" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "${archive[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref_type == 'tag'
         with:
           name: cpan-archive
+          overwrite: true
           path: ${{ runner.temp }}/package/${{ steps.package.outputs.archive }}
           if-no-files-found: error
           compression-level: 0
+
+  install-windows:
+    needs: package
+    runs-on: windows-latest
+    env:
+      ARCHIVE: ${{ needs.package.outputs.archive }}
+      SHA256: ${{ needs.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cpan-archive
+      - name: Check the archive and install build tools
+        run: |
+          if ((Get-FileHash $env:ARCHIVE).Hash -ne $env:SHA256) { throw "Invalid archive" }
+          curl.exe -fsSLo cpm https://github.com/skaji/cpm/releases/download/v1.1.7/cpm
+          if ((Get-FileHash cpm).Hash -ne '7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959') { throw "Invalid cpm" }
+          perl cpm install -L deps 'Module::Build::Tiny~0.053'
+      - name: Test both Windows installations from the same archive
+        run: |
+          $env:PERL5LIB="$pwd/deps/lib/perl5"
+          perl develop/rehearse-release.pl --archive $env:ARCHIVE --cpm cpm
 
   release:
     needs:
       - test-linux
       - test-macos
       - test-windows
+      - install-windows
       - package
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest

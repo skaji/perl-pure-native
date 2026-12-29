@@ -50,7 +50,7 @@ for my $path ($tar->list_files) {
 }
 $tar->extract or die "Extract $archive: " . $tar->error;
 chdir $name or die "Missing archive root $name: $!";
-for my $file (qw(Build.PL Changes LICENSE META.json eg/reverse.c eg/reverse.pl
+for my $file (qw(Build.PL Changes LICENSE META.json eg/reverse.c eg/reverse.pl eg/embedded.pl
                  native/bridge.c native/wipe.h native/windows.c native/win-api.h script/perl-pure-native
                  lib/Perl/Pure/Native.pm lib/Perl/Pure/Native/Bridge.pm
                  lib/Perl/Pure/Native/CLI.pm t/images.t)) {
@@ -110,6 +110,7 @@ for my $mode (qw(normal static)) {
     run(@command, '--module', 'My::App::Images', "$tmp/$name/eg/reverse.c");
     die "Missing generated module\n" unless -s 'lib/My/App/Images.pm';
     run($^X, '-Ilib', "$tmp/example.pl", $version, $trial);
+    run($^X, '-Ilib', "$tmp/$name/eg/embedded.pl", 'hello');
     say "Installed CLI and embedded call passed ($mode)";
 }
 say "Verified $name.tar.gz";

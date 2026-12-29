@@ -35,10 +35,14 @@ or the original C source.
   my $lib = Perl::Pure::Native->load(My::App::Images::images());
   say $lib->function('reverse')->('hello');  # olleh
 
-Pass one C source file to compile in C11 mode for the host only. The compiler defaults
-to C<cc> on Linux and macOS and C<gcc> on Windows. Set C<CC> to another
-compiler executable if needed. For custom flags, multiple source files or
-cross-compilation, build each library separately and use C<--image>.
+Pass one C source file to compile in C11 mode for the host only.
+The compiler defaults to C<cc> on Linux and macOS and C<gcc> on
+Windows. Set C<CC> to another compiler executable if needed. For custom
+flags, multiple source files or cross-compilation, build each library
+separately and use C<--image>.
+
+Some Windows installers supply only the extensionless Perl script.
+If its directory is on C<PATH>, run C<perl -S perl-pure-native>.
 
 The command checks the binary format and architecture without loading
 the library. It cannot verify the exported functions or their types.

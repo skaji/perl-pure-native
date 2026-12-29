@@ -1,7 +1,8 @@
 # Developing the native bridge
 
-See the [CPAN release roadmap](roadmap.md) for planned CLI, bridge CI,
-Windows and packaging work.
+See [Refresh the bundled bridge](refresh-bridge.md) to regenerate the
+images on GitHub Actions and [Release checklist](release.md) to rehearse
+a CPAN release.
 
 ## Run the example and tests
 
@@ -14,9 +15,16 @@ perl -Ilib eg/reverse.pl hello
 prove -lr t xt
 ```
 
+On Windows use `gcc -O3 -std=c11 -shared eg/reverse.c -o reverse.dll` instead
+of the first command. See [Windows AMD64](windows.md) for the DLL lifetime
+and the Strawberry Perl requirements.
+
 The tests under `t/` need no compiler. The bridge test under `xt/`
 builds a temporary library with two symbols and exercises both file
 and embedded loading, including nested calls to different functions.
+The CLI test compiles a source file, repackages the resulting library
+and runs a single-file Perl application. Set `PPN_REQUIRE_BRIDGE=1` to
+fail if the current target is unsupported.
 
 ## Call a library
 
@@ -37,8 +45,10 @@ libraries mapped and caches functions per library. Only use trusted
 symbol names with the exact signature. Dynamic symbol lookup can also
 find functions in dependencies and cannot check their types.
 
-To distribute a library as Perl data, prepare one entry per target at
-packaging time. Here `$bytes` holds the raw user library for `$target`.
+Use [perl-pure-native](../script/perl-pure-native) to distribute a
+library as Perl data. It produces a module with an `images()` function
+returning one entry per supplied target. This is the format of each
+entry, where `$bytes` holds the raw library for `$target`.
 
 ```perl
 use Compress::Zlib qw(compress);
@@ -53,12 +63,34 @@ The digest detects packaging errors. Trust must come from the distribution.
 Earlier images that linked the transform into a private bridge must be
 rebuilt as standalone libraries.
 
-## Rebuild the bridge
+## Make a single-file application
 
-Only maintainers updating the bridge need this step. Use a C11 compiler
-and binutils on Linux or Xcode command line tools on macOS. The build
-checks that the only Perl imports are `Perl_call_pv`, `Perl_get_sv`,
-`Perl_sv_2pv_flags` and `Perl_sv_setpvn`.
+In a clean staging directory, put your generated image module and the
+runtime under `lib/`. App::FatPacker includes every Perl module in that
+directory. For example, from a checkout on Unix, with `fatpack` installed,
+run the following commands. The staging directory must be empty to avoid
+including unrelated modules.
+
+```sh
+stage=$(mktemp -d)
+perl -Ilib script/perl-pure-native --module My::App::Images --output-dir "$stage/lib" eg/reverse.c
+mkdir -p "$stage/lib/Perl/Pure/Native"
+cp lib/Perl/Pure/Native.pm "$stage/lib/Perl/Pure/"
+cp lib/Perl/Pure/Native/Bridge.pm lib/Perl/Pure/Native/Memfd.pm lib/Perl/Pure/Native/Windows.pm "$stage/lib/Perl/Pure/Native/"
+cp eg/embedded.pl "$stage/"
+(cd "$stage" && fatpack file embedded.pl > reverse.pl)
+perl "$stage/reverse.pl" hello
+```
+
+For a portable script, replace the C source argument with one `--image`
+per target. The fatpacked script still needs a compatible Perl and any
+shared libraries required by the application code.
+
+## Debug a bridge build locally
+
+Use [Update bridge](refresh-bridge.md) for distribution. To debug a single
+target, use a C11 compiler and binutils on Linux, Xcode command line tools
+on macOS or Strawberry Perl's GCC and binutils on Windows.
 
 ```sh
 perl develop/build-bridge.pl
@@ -66,17 +98,12 @@ perl develop/embed-bridge.pl
 perl -Inative-build/lib -Ilib xt/bridge.t
 ```
 
-The build script accepts an optional architecture (`amd64` or `arm64`).
-Linux cross-builds require the matching GNU cross compiler and binutils.
-Build each OS on its own toolchain. Collect all four verified
-`native-build/bridge-<os>-<arch>` files before updating the tracked module.
-
-```sh
-perl develop/embed-bridge.pl darwin-arm64 darwin-amd64 linux-arm64 linux-amd64
-perl -Inative-build/lib -Ilib xt/bridge.t
-cp native-build/lib/Perl/Pure/Native/Bridge.pm lib/Perl/Pure/Native/
-prove -lr t xt
-```
+The build checks the exported entry points and imported symbols. On
+Unix the only Perl imports are `Perl_call_pv`, `Perl_get_sv`,
+`Perl_sv_2pv_flags` and `Perl_sv_setpvn`. Windows resolves those names
+at runtime. The build script accepts an optional architecture (`amd64`
+or `arm64`) on Unix. Linux cross-builds require the matching GNU cross
+compiler and binutils. Leave local images under `native-build/`.
 
 ## Calling convention
 
@@ -106,11 +133,6 @@ terminates processes that attempt the memfd syscall.
 
 See [the ABI experiments](abi/README.md) for three alternative ways to
 invoke the same C transform and compare the dependencies and overhead.
-
-## Future platforms
-
-The [Windows design notes](windows.md) outline a proposed bridge DLL
-for Strawberry Perl on AMD64 and the compatibility checks still needed.
 
 ## Related work
 

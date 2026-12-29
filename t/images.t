@@ -7,8 +7,7 @@ use MIME::Base64 qw(decode_base64);
 use Perl::Pure::Native::Bridge ();
 
 my $images = Perl::Pure::Native::Bridge::images();
-my @targets = qw(darwin-amd64 darwin-arm64 linux-amd64 linux-arm64);
-push @targets, 'windows-amd64' if exists $images->{'windows-amd64'};
+my @targets = qw(darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 windows-amd64);
 is_deeply [sort keys %$images], \@targets, 'all supported bridges are packaged';
 for my $target (@targets) {
     my ($digest, $data) = @{$images->{$target}};
