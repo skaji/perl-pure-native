@@ -12,7 +12,7 @@
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
       "version" : 2
    },
-   "name" : "Perl-Pure-Native",
+   "name" : "Perl-Standalone-Native",
    "prereqs" : {
       "configure" : {
          "requires" : {
@@ -26,36 +26,36 @@
       }
    },
    "provides" : {
-      "Perl::Pure::Native" : {
-         "file" : "lib/Perl/Pure/Native.pm",
+      "Perl::Standalone::Native" : {
+         "file" : "lib/Perl/Standalone/Native.pm",
          "version" : "v0.0.2"
       },
-      "Perl::Pure::Native::Bridge" : {
-         "file" : "lib/Perl/Pure/Native/Bridge.pm"
+      "Perl::Standalone::Native::Bridge" : {
+         "file" : "lib/Perl/Standalone/Native/Bridge.pm"
       },
-      "Perl::Pure::Native::CLI" : {
-         "file" : "lib/Perl/Pure/Native/CLI.pm"
+      "Perl::Standalone::Native::CLI" : {
+         "file" : "lib/Perl/Standalone/Native/CLI.pm"
       },
-      "Perl::Pure::Native::Image" : {
-         "file" : "lib/Perl/Pure/Native/Image.pm"
+      "Perl::Standalone::Native::Image" : {
+         "file" : "lib/Perl/Standalone/Native/Image.pm"
       },
-      "Perl::Pure::Native::Memfd" : {
-         "file" : "lib/Perl/Pure/Native/Memfd.pm"
+      "Perl::Standalone::Native::Memfd" : {
+         "file" : "lib/Perl/Standalone/Native/Memfd.pm"
       },
-      "Perl::Pure::Native::Windows" : {
-         "file" : "lib/Perl/Pure/Native/Windows.pm"
+      "Perl::Standalone::Native::Windows" : {
+         "file" : "lib/Perl/Standalone/Native/Windows.pm"
       }
    },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/skaji/perl-pure-native/issues"
+         "web" : "https://github.com/skaji/perl-standalone-native/issues"
       },
-      "homepage" : "https://github.com/skaji/perl-pure-native",
+      "homepage" : "https://github.com/skaji/perl-standalone-native",
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/skaji/perl-pure-native.git",
-         "web" : "https://github.com/skaji/perl-pure-native"
+         "url" : "https://github.com/skaji/perl-standalone-native.git",
+         "web" : "https://github.com/skaji/perl-standalone-native"
       }
    },
    "version" : "v0.0.2",

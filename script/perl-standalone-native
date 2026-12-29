@@ -1,21 +1,21 @@
 #!perl
 use v5.24;
 use warnings;
-use Perl::Pure::Native::CLI ();
+use Perl::Standalone::Native::CLI ();
 
-Perl::Pure::Native::CLI::run(@ARGV);
+Perl::Standalone::Native::CLI::run(@ARGV);
 
 __END__
 
 =head1 NAME
 
-perl-pure-native - Package C functions in a Perl module
+perl-standalone-native - Package C functions in a Perl module
 
 =head1 SYNOPSIS
 
-  perl-pure-native --module My::App::Images reverse.c
+  perl-standalone-native --module My::App::Images reverse.c
 
-  perl-pure-native --module My::App::Images \
+  perl-standalone-native --module My::App::Images \
     --image darwin-arm64=out/mac/reverse.dylib \
     --image linux-amd64=out/linux/reverse.so \
     --image windows-amd64=out/windows/reverse.dll
@@ -23,16 +23,16 @@ perl-pure-native - Package C functions in a Perl module
 =head1 DESCRIPTION
 
 Generate C<lib/My/App/Images.pm> containing one or more compressed shared
-libraries for L<Perl::Pure::Native>. Distribute this module with your
+libraries for L<Perl::Standalone::Native>. Distribute this module with your
 application. The recipient needs an image for their platform and any
 libraries it depends on. They can call your function without a compiler
 or the original C source.
 
   use v5.24;
   use My::App::Images;
-  use Perl::Pure::Native;
+  use Perl::Standalone::Native;
 
-  my $lib = Perl::Pure::Native->load(My::App::Images::images());
+  my $lib = Perl::Standalone::Native->load(My::App::Images::images());
   say $lib->function('reverse')->('hello');  # olleh
 
 Pass one C source file to compile in C11 mode for the host only.
@@ -42,12 +42,12 @@ flags, multiple source files or cross-compilation, build each library
 separately and use C<--image>.
 
 Some Windows installers supply only the extensionless Perl script.
-If its directory is on C<PATH>, run C<perl -S perl-pure-native>.
+If its directory is on C<PATH>, run C<perl -S perl-standalone-native>.
 
 The command checks the binary format and architecture without loading
 the library. It cannot verify the exported functions or their types.
 Only package trusted code that follows the byte-buffer calling convention
-in L<Perl::Pure::Native>.
+in L<Perl::Standalone::Native>.
 
 =head1 OPTIONS
 
@@ -56,7 +56,7 @@ in L<Perl::Pure::Native>.
 =item B<--module> I<NAME>
 
 Required. The generated package defines an C<images()> function that
-returns the hash reference accepted by C<< Perl::Pure::Native->load >>.
+returns the hash reference accepted by C<< Perl::Standalone::Native->load >>.
 
 =item B<--output-dir> I<DIR>
 

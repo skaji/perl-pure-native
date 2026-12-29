@@ -5,12 +5,12 @@ use Compress::Zlib qw(uncompress);
 use File::Copy qw(copy);
 use File::Temp ();
 use MIME::Base64 qw(decode_base64);
-use Perl::Pure::Native;
-use Perl::Pure::Native::Bridge ();
+use Perl::Standalone::Native;
+use Perl::Standalone::Native::Bridge ();
 
-my $target = eval { Perl::Pure::Native::target() };
+my $target = eval { Perl::Standalone::Native::target() };
 if (!$target) {
-    die $@ if $ENV{PPN_REQUIRE_BRIDGE};
+    die $@ if $ENV{PSN_REQUIRE_BRIDGE};
     plan skip_all => $@;
 }
 
@@ -19,13 +19,13 @@ sub run { system { $^X } $^X, @_ }
 my $dir = File::Temp->newdir;
 my $source = "$dir/example source.c";
 copy('eg/reverse.c', $source) or die "Copy $source: $!";
-my @cli = ('-Ilib', 'script/perl-pure-native', '--output-dir', "$dir/lib");
+my @cli = ('-Ilib', 'script/perl-standalone-native', '--output-dir', "$dir/lib");
 is run(@cli, '--module', 'My::Host', $source), 0, 'compile the example';
 unlink $source or die "Remove $source: $!";
 require "$dir/lib/My/Host.pm";
 my $images = My::Host::images();
 is_deeply [keys %$images], [$target], 'compile for this host only';
-my $lib = Perl::Pure::Native->load($images);
+my $lib = Perl::Standalone::Native->load($images);
 is $lib->function('reverse')->('hello'), 'olleh', 'call the compiled example';
 
 # Repackage the same library as a prebuilt image.
@@ -42,9 +42,9 @@ unlink $library or die "Remove $library: $!";
 my $module = "$dir/lib/My/App/Images.pm";
 my %files = (
     'My/App/Images.pm' => $module,
-    map { $_ => $INC{$_} } qw(Perl/Pure/Native.pm Perl/Pure/Native/Bridge.pm),
+    map { $_ => $INC{$_} } qw(Perl/Standalone/Native.pm Perl/Standalone/Native/Bridge.pm),
 );
-for my $name (qw(Perl/Pure/Native/Memfd.pm Perl/Pure/Native/Windows.pm)) {
+for my $name (qw(Perl/Standalone/Native/Memfd.pm Perl/Standalone/Native/Windows.pm)) {
     $files{$name} = "lib/$name" if -f "lib/$name";
 }
 my $script = "$dir/app.pl";
@@ -62,8 +62,8 @@ print {$out} <<'APP';
     };
 }
 use My::App::Images;
-use Perl::Pure::Native;
-my $lib = Perl::Pure::Native->load(My::App::Images::images());
+use Perl::Standalone::Native;
+my $lib = Perl::Standalone::Native->load(My::App::Images::images());
 die "Unexpected output" unless $lib->function('reverse')->("A\0\xff") eq "\xff\0A";
 APP
 close $out or die "Close $script: $!";

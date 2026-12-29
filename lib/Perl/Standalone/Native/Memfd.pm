@@ -2,7 +2,7 @@ use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);
 
-package Perl::Pure::Native::Memfd;
+package Perl::Standalone::Native::Memfd;
 
 use Config;
 use POSIX ();

@@ -1,9 +1,9 @@
 # Related CPAN modules
 
 [P5NCI](https://metacpan.org/pod/P5NCI) is the closest match we found
-for the way Perl::Pure::Native calls C functions. The main difference
+for the way Perl::Standalone::Native calls C functions. The main difference
 is how the bridge reaches the user. P5NCI builds its bridge when the
-module is installed. Perl::Pure::Native ships a prebuilt bridge for
+module is installed. Perl::Standalone::Native ships a prebuilt bridge for
 each supported OS and CPU pair.
 
 This survey covered the CPAN package index, MetaCPAN documentation and
@@ -28,7 +28,7 @@ additional argument multiplies the number of combinations. The
 [0.31 release notes](https://metacpan.org/release/CHROMATIC/P5NCI-0.31/source/Changes)
 record a reduction from four arguments to three to save compilation time.
 
-[Perl::Pure::Native](../lib/Perl/Pure/Native.pm) also keeps the target
+[Perl::Standalone::Native](../lib/Perl/Standalone/Native.pm) also keeps the target
 address in a closure. It selects one XSUB per interpreter and uses it
 for every function. The four entry points in the
 [bridge](../native/bridge.c) cover differences in the Perl calling

@@ -3,18 +3,18 @@ use warnings;
 use experimental qw(lexical_subs signatures);
 
 use Test::More;
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 
 # Check one condition at a time without loading any native code.
 my sub target_or_error ($os, %config) {
     local $^O = $os;
-    local *Perl::Pure::Native::Config = {
+    local *Perl::Standalone::Native::Config = {
         usedl => 1, ptrsize => 8, uvsize => 8, ccflags => '', sizesize => 8,
         i32size => 4, intsize => 4, byteorder => '12345678',
         archname => 'MSWin32-x64-multi-thread', usemultiplicity => 1,
         %config,
     };
-    return eval { Perl::Pure::Native::target() } // $@;
+    return eval { Perl::Standalone::Native::target() } // $@;
 }
 
 for my $case (

@@ -27,11 +27,11 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundled-bridge
-          path: native-build/lib/Perl/Pure/Native
+          path: native-build/lib/Perl/Standalone/Native
       - if: inputs.phase == 'verify'
         env:
           SHA256: ${{ inputs.sha256 }}
-        run: perl develop/bridge-inputs.pl --check native-build/lib/Perl/Pure/Native/Bridge.pm "$SHA256"
+        run: perl develop/bridge-inputs.pl --check native-build/lib/Perl/Standalone/Native/Bridge.pm "$SHA256"
       - if: startsWith(matrix.target, 'freebsd-')
         uses: vmactions/freebsd-vm@6039daf7922cbb2e6f15e364505b13e777a06c45
         with:

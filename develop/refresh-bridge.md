@@ -3,7 +3,7 @@
 Run [Update bridge](../.github/workflows/update-bridge.yaml) from GitHub
 Actions on `main` after merging changes to the native sources, build flags,
 image encoder or target list. A Perl loader change by itself needs no
-refresh. Keep the resulting [Bridge.pm](../lib/Perl/Pure/Native/Bridge.pm)
+refresh. Keep the resulting [Bridge.pm](../lib/Perl/Standalone/Native/Bridge.pm)
 in Git so the release archive contains the tested file.
 
 ```sh
@@ -30,13 +30,13 @@ and verifies the bundle but skips the job that opens a pull request.
 
 GitHub may require approval to run CI on a pull request created by
 `github-actions[bot]`. Check that the only changed file is
-`lib/Perl/Pure/Native/Bridge.pm`, compare its SHA-256 with the assembly
+`lib/Perl/Standalone/Native/Bridge.pm`, compare its SHA-256 with the assembly
 summary, then approve the workflow run on the pull request. Wait for
 CI to pass before merging. If `main` advanced during the run, start a
 fresh run on the new revision. If GitHub Actions cannot open a pull request,
 the verified module remains available from the run. After checking the
 revision and digest, copy `Bridge.pm` from `bundled-bridge` into
-`lib/Perl/Pure/Native/` on a branch and open a pull request manually.
+`lib/Perl/Standalone/Native/` on a branch and open a pull request manually.
 
 ## Check freshness locally
 

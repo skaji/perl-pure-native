@@ -3,13 +3,13 @@ use warnings;
 use Test::More;
 use File::Temp ();
 use File::Basename qw(dirname);
-use Perl::Pure::Native::Bridge ();
+use Perl::Standalone::Native::Bridge ();
 
 plan skip_all => 'Windows DLL lifetime' unless $^O eq 'MSWin32';
 
 # Inspect the directory from a different process after its loader has exited.
 my $dir = File::Temp->newdir;
-my $module = $INC{'Perl/Pure/Native/Bridge.pm'};
+my $module = $INC{'Perl/Standalone/Native/Bridge.pm'};
 my $lib = dirname(dirname(dirname(dirname($module))));
 my $program = "$dir/loader.pl";
 open my $fh, '>', $program or die "Open $program: $!";
@@ -17,18 +17,18 @@ print {$fh} <<'PERL';
 use v5.24;
 use warnings;
 use DynaLoader ();
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 my $original = \&DynaLoader::dl_load_file;
 no warnings 'redefine';
 local *DynaLoader::dl_load_file = sub {
-    say $_[0] if $_[0] =~ /ppn-.*\.dll\z/;
+    say $_[0] if $_[0] =~ /psn-.*\.dll\z/;
     return $original->(@_);
 };
-my $call = Perl::Pure::Native->load(My::Images::images())->function('reverse');
+my $call = Perl::Standalone::Native->load(My::Images::images())->function('reverse');
 die 'Unexpected result' unless $call->('abc') eq 'cba';
 PERL
 close $fh or die "Close $program: $!";
-is system($^X, '-Ilib', 'script/perl-pure-native', '--module', 'My::Images',
+is system($^X, '-Ilib', 'script/perl-standalone-native', '--module', 'My::Images',
     '--output-dir', "$dir/lib", 'eg/reverse.c'), 0, 'build example DLL';
 open my $child, '-|', $^X, "-I$lib", '-Ilib', "-I$dir/lib", '-MMy::Images', $program
     or die "Start loader: $!";

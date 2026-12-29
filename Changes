@@ -1,4 +1,7 @@
-Revision history for Perl-Pure-Native
+Revision history for Perl-Standalone-Native
+
+NEXT
+  - Rename Perl::Pure::Native to Perl::Standalone::Native and the command to perl-standalone-native.
 
 v0.0.2  2026-12-29 21:52:13 JST
   - Add FreeBSD on amd64 and arm64 and Linux on i686 and ARMv7 hard-float.

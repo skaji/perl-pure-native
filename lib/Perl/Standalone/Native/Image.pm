@@ -1,4 +1,4 @@
-package Perl::Pure::Native::Image;
+package Perl::Standalone::Native::Image;
 use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);

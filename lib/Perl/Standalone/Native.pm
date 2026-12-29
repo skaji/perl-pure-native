@@ -1,4 +1,4 @@
-package Perl::Pure::Native v0.0.2;
+package Perl::Standalone::Native v0.0.2;
 use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);
@@ -98,10 +98,10 @@ my sub loader_error () {
 }
 
 my sub load_memfd ($bytes) {
-    require Perl::Pure::Native::Memfd;
-    my $fh = Perl::Pure::Native::Memfd::create() or return;
+    require Perl::Standalone::Native::Memfd;
+    my $fh = Perl::Standalone::Native::Memfd::create() or return;
     write_image($fh, $bytes);
-    return unless Perl::Pure::Native::Memfd::seal($fh);
+    return unless Perl::Standalone::Native::Memfd::seal($fh);
     my $path = '/proc/self/fd/' . fileno $fh;
     my $lib = DynaLoader::dl_load_file($path, 0) or return;
     return { lib => $lib, path => $path, fh => $fh };
@@ -109,8 +109,8 @@ my sub load_memfd ($bytes) {
 
 my sub load_file ($bytes) {
     if ($^O eq 'MSWin32') {
-        require Perl::Pure::Native::Windows;
-        return Perl::Pure::Native::Windows::load($bytes, \&write_image);
+        require Perl::Standalone::Native::Windows;
+        return Perl::Standalone::Native::Windows::load($bytes, \&write_image);
     }
     require File::Temp;
     # A writable parent without the sticky bit would let another user
@@ -165,8 +165,8 @@ my sub find_symbol ($handle, $name) {
 }
 
 my sub install_bridge ($target, $mode) {
-    require Perl::Pure::Native::Bridge;
-    my $handle = embedded(Perl::Pure::Native::Bridge::images(), $target, $mode);
+    require Perl::Standalone::Native::Bridge;
+    my $handle = embedded(Perl::Standalone::Native::Bridge::images(), $target, $mode);
     my $symbol = 'bridge_v1_' . ($Config{usemultiplicity} ? 'multi' : 'single');
     $symbol .= '_wide' if $^V ge v5.40.0;
     my $addr = find_symbol($handle, $symbol);
@@ -220,33 +220,33 @@ __END__
 
 =head1 NAME
 
-Perl::Pure::Native - Call native byte transformations using a bundled bridge
+Perl::Standalone::Native - Call native byte transformations using a bundled bridge
 
 =head1 SYNOPSIS
 
 Build a module for the current host with the installed command.
 
-  perl-pure-native --module My::App::Images reverse.c
+  perl-standalone-native --module My::App::Images reverse.c
 
 Call the function from Perl with C<lib> in C<@INC>.
 
   use v5.24;
   use My::App::Images;
-  use Perl::Pure::Native;
+  use Perl::Standalone::Native;
 
-  my $lib = Perl::Pure::Native->load(My::App::Images::images());
+  my $lib = Perl::Standalone::Native->load(My::App::Images::images());
   my $reverse = $lib->function('reverse');
   say $reverse->('hello');  # olleh
 
 Alternatively, load a shared library directly.
 
-  my $lib = Perl::Pure::Native->load('./reverse.so');
+  my $lib = Perl::Standalone::Native->load('./reverse.so');
 
 =head1 DESCRIPTION
 
-Perl::Pure::Native calls C functions that transform one byte string
+Perl::Standalone::Native calls C functions that transform one byte string
 into another. The C code needs no Perl headers. The module includes a
-prebuilt bridge for each supported platform. Use L<perl-pure-native>
+prebuilt bridge for each supported platform. Use L<perl-standalone-native>
 to package one or more compiled libraries as Perl data. Recipients
 need Perl 5.24 or later, this module, core modules and any external
 libraries required by the application.
@@ -259,8 +259,8 @@ native code. A wrong signature or an incompatible ABI can crash Perl.
 
 =head2 load
 
-  my $lib = Perl::Pure::Native->load($path);
-  my $lib = Perl::Pure::Native->load($images, 'file');
+  my $lib = Perl::Standalone::Native->load($path);
+  my $lib = Perl::Standalone::Native->load($images, 'file');
 
 Supply a path to a shared library or a hash reference mapping platform
 names such as C<darwin-arm64> to array references containing a SHA-256
@@ -316,7 +316,7 @@ checks cannot guarantee that a new Perl ABI will work.
 
 =head1 SEE ALSO
 
-L<perl-pure-native> compiles a C source file for the current host or
+L<perl-standalone-native> compiles a C source file for the current host or
 packages prebuilt libraries for several platforms in one Perl module.
 
 For C functions with other signatures, these foreign function interfaces
@@ -337,9 +337,9 @@ subroutine.
 
 =back
 
-Like Perl::Pure::Native, L<P5NCI> returns a closure that passes the C
+Like Perl::Standalone::Native, L<P5NCI> returns a closure that passes the C
 function's address to a wrapper. Its C<load_func> selects a wrapper by
-signature from a set built at installation time. Perl::Pure::Native
+signature from a set built at installation time. Perl::Standalone::Native
 ships a prebuilt bridge for one L<C signature|/function> that operates
 on byte strings.
 
@@ -348,7 +348,7 @@ on byte strings.
 GitHub Artifact Attestations are generated for release tarballs uploaded to
 CPAN. If you care about provenance for the uploaded tarballs, see:
 
-L<https://github.com/skaji/perl-pure-native/attestations>
+L<https://github.com/skaji/perl-standalone-native/attestations>
 
 =head1 COPYRIGHT AND LICENSE
 

@@ -30,7 +30,7 @@ my $trial = $meta->release_status eq 'stable' ? 0 : 1;
 my $expected = $version . ($trial ? '-TRIAL' : '');
 die "Unexpected version: $expected\n" unless $expected =~ /\Av\d+\.\d+\.\d+(?:-TRIAL)?\z/;
 die "Expected tag $expected, got $tag\n" if defined $tag && $tag ne $expected;
-my $name = "Perl-Pure-Native-$expected";
+my $name = "Perl-Standalone-Native-$expected";
 if ($archive) {
     $archive = File::Spec->rel2abs($archive);
 } else {
@@ -50,16 +50,16 @@ for my $path ($tar->list_files) {
 }
 $tar->extract or die "Extract $archive: " . $tar->error;
 chdir $name or die "Missing archive root $name: $!";
-for my $file (qw(Build.PL Changes LICENSE META.json script/perl-pure-native
-                 lib/Perl/Pure/Native.pm lib/Perl/Pure/Native/Bridge.pm
-                 lib/Perl/Pure/Native/CLI.pm t/images.t t/reverse.t t/lib/My/App/Images.pm)) {
+for my $file (qw(Build.PL Changes LICENSE META.json script/perl-standalone-native
+                 lib/Perl/Standalone/Native.pm lib/Perl/Standalone/Native/Bridge.pm
+                 lib/Perl/Standalone/Native/CLI.pm t/images.t t/reverse.t t/lib/My/App/Images.pm)) {
     die "Missing $file in $archive\n" unless -s $file;
 }
 for my $dir (qw(.github develop eg native xt)) {
     die "Unexpected $dir in $archive\n" if -e $dir;
 }
 my $dist = CPAN::Meta->load_file('META.json');
-die "Inconsistent metadata\n" unless $dist->name eq 'Perl-Pure-Native'
+die "Inconsistent metadata\n" unless $dist->name eq 'Perl-Standalone-Native'
     && $dist->version eq $version && $dist->release_status eq $meta->release_status
     && $dist->custom('x_static_install') == 1 && !$dist->dynamic_config;
 my @provided = map { $_->{file} } values %{$dist->provides};
@@ -83,10 +83,10 @@ open my $app, '>', 'example.pl' or die "Create example.pl: $!";
 print {$app} <<'PERL' or die "Write example.pl: $!";
 use v5.24;
 use My::App::Images;
-use Perl::Pure::Native;
-die "Inconsistent version" unless $Perl::Pure::Native::VERSION eq $ARGV[0]
-    && $Perl::Pure::Native::TRIAL == $ARGV[1];
-my $lib = Perl::Pure::Native->load(My::App::Images::images());
+use Perl::Standalone::Native;
+die "Inconsistent version" unless $Perl::Standalone::Native::VERSION eq $ARGV[0]
+    && $Perl::Standalone::Native::TRIAL == $ARGV[1];
+my $lib = Perl::Standalone::Native->load(My::App::Images::images());
 my $reverse = $lib->function('reverse');
 die "Installed example failed" unless $reverse->('hello') eq 'olleh';
 PERL
@@ -102,7 +102,7 @@ for my $mode (qw(normal static)) {
     }
     mkdir "$prefix/app" or die "Create $prefix/app: $!";
     chdir "$prefix/app" or die "Enter $prefix/app: $!";
-    my $cli = "$prefix/bin/perl-pure-native";
+    my $cli = "$prefix/bin/perl-standalone-native";
     # Module::Build::Tiny supplies a batch wrapper. Some static installers
     # on Windows install only the Perl script.
     my @command = $^O ne 'MSWin32' ? ($cli)

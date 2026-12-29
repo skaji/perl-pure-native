@@ -1,9 +1,9 @@
 use v5.24;
 use warnings;
 use Time::HiRes qw(clock_gettime CLOCK_MONOTONIC);
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 
-my $bundled = Perl::Pure::Native->load('./reverse.so')->function('reverse');
+my $bundled = Perl::Standalone::Native->load('./reverse.so')->function('reverse');
 require './develop/abi/direct.pl';
 require './develop/abi/channel.pl';
 my @jobs = (['bundled', $bundled], ['direct', \&Experiment::run], map { [$_, Channel::connect_local($_)] } qw(sync worker));

@@ -22,7 +22,7 @@ sub digest (@targets) {
     opendir my $dir, 'native' or die "Open native: $!\n";
     my @sources = sort map { "native/$_" } grep { /\.[ch]\z/ } readdir $dir;
     for my $path (@sources, 'develop/build-bridge.pl', 'develop/embed-bridge.pl',
-            'lib/Perl/Pure/Native/Image.pm') {
+            'lib/Perl/Standalone/Native/Image.pm') {
         my $source = read_file($path);
         $source =~ s/\r\n/\n/g;
         push @parts, $path, sha256_hex($source);
@@ -30,7 +30,7 @@ sub digest (@targets) {
     return sha256_hex(join "\0", @parts);
 }
 
-my sub main ($option = '', $path = 'lib/Perl/Pure/Native/Bridge.pm', $sha256 = undef) {
+my sub main ($option = '', $path = 'lib/Perl/Standalone/Native/Bridge.pm', $sha256 = undef) {
     if ($option eq '--targets') {
         say join ' ', targets();
         return;

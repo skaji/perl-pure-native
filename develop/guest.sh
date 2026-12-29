@@ -2,9 +2,9 @@
 set -eu
 target=$1
 phase=$2
-export PPN_REQUIRE_BRIDGE=1
+export PSN_REQUIRE_BRIDGE=1
 perl -V:version -V:archname -V:ptrsize -V:uvsize
-actual=$(perl -Ilib -MPerl::Pure::Native -e 'print Perl::Pure::Native::target()')
+actual=$(perl -Ilib -MPerl::Standalone::Native -e 'print Perl::Standalone::Native::target()')
 if [ "$actual" != "$target" ]; then
     echo "Expected $target, got $actual" >&2
     exit 1
@@ -12,7 +12,7 @@ fi
 if [ "$phase" = ci ]; then
     prove -lr t xt
 fi
-export PPN_EXPECT_BRIDGE=native-build/lib/Perl/Pure/Native/Bridge.pm
+export PSN_EXPECT_BRIDGE=native-build/lib/Perl/Standalone/Native/Bridge.pm
 if [ "$phase" = verify ]; then
     prove -Inative-build/lib -Ilib -r t xt
 else

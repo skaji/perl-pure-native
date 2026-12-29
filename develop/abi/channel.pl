@@ -20,8 +20,8 @@ sub connect_local {
     my $tick;
     if ($mode eq 'sync') {
         require Config;
-        require Perl::Pure::Native;
-        Perl::Pure::Native::target();
+        require Perl::Standalone::Native;
+        Perl::Standalone::Native::target();
         my $name = $Config::Config{usemultiplicity} ? 'tick_multi' : 'tick_single';
         my $sym = DynaLoader::dl_find_symbol($lib, $name) or die DynaLoader::dl_error();
         $tick = DynaLoader::dl_install_xsub('Channel::_tick', $sym) or die DynaLoader::dl_error();

@@ -7,14 +7,14 @@ use Config;
 use Cwd qw(abs_path);
 use File::Temp ();
 
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 use Compress::Zlib qw(compress);
 use Digest::SHA qw(sha256_hex);
 use MIME::Base64 qw(encode_base64);
 
-my $bridge = 'Perl::Pure::Native';
-my $target = eval { Perl::Pure::Native::target() };
-die $@ if !$target && $ENV{PPN_REQUIRE_BRIDGE};
+my $bridge = 'Perl::Standalone::Native';
+my $target = eval { Perl::Standalone::Native::target() };
+die $@ if !$target && $ENV{PSN_REQUIRE_BRIDGE};
 plan skip_all => $@ unless $target;
 
 my $windows = $^O eq 'MSWin32';
@@ -66,8 +66,8 @@ if ($windows) {
 } else {
     ok defined($path) && !-e $path, 'temporary image removed immediately';
 }
-if (my $expected = $ENV{PPN_EXPECT_BRIDGE}) {
-    is abs_path($INC{'Perl/Pure/Native/Bridge.pm'}), abs_path($expected), 'expected bridge module loaded';
+if (my $expected = $ENV{PSN_EXPECT_BRIDGE}) {
+    is abs_path($INC{'Perl/Standalone/Native/Bridge.pm'}), abs_path($expected), 'expected bridge module loaded';
 }
 is $bridge->load($images)->function('reverse'), $invoke, 'reuse installed operation';
 my $lib = $bridge->load($library);
@@ -93,9 +93,9 @@ for my $bad (undef, [], "\x{100}") {
 
 {
     no warnings 'redefine';
-    my $collect = \&Perl::Pure::Native::_collect;
+    my $collect = \&Perl::Standalone::Native::_collect;
     my $depth = 0;
-    local *Perl::Pure::Native::_collect = sub {
+    local *Perl::Standalone::Native::_collect = sub {
         $collect->(@_);
         if (!$depth++) {
             is $identity->('inner'), 'inner', 'nested call to a different binding';

@@ -1,5 +1,5 @@
-#ifndef PPN_REVERSE_H
-#define PPN_REVERSE_H
+#ifndef PSN_REVERSE_H
+#define PSN_REVERSE_H
 
 #include <stddef.h>
 

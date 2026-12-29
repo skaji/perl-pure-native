@@ -1,17 +1,17 @@
 use v5.24;
 use warnings;
 use Test::More;
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 use lib 't/lib';
 
-my $target = eval { Perl::Pure::Native::target() };
+my $target = eval { Perl::Standalone::Native::target() };
 if (!$target) {
-    die $@ if $ENV{PPN_REQUIRE_BRIDGE};
+    die $@ if $ENV{PSN_REQUIRE_BRIDGE};
     plan skip_all => $@;
 }
 
 require My::App::Images;
-my $lib = Perl::Pure::Native->load(My::App::Images::images());
+my $lib = Perl::Standalone::Native->load(My::App::Images::images());
 my $reverse = $lib->function('reverse');
 is $reverse->('hello'), 'olleh', "call reverse on $target";
 

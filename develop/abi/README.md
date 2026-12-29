@@ -23,7 +23,7 @@ perl -Ilib develop/abi/bench.pl
 
 The build prints undefined symbols for direct, worker and sync in that
 order. The last two use system libraries. To try the worker independently
-of the Perl::Pure::Native loader and its ABI checks, run
+of the Perl::Standalone::Native loader and its ABI checks, run
 
 ```sh
 perl -e 'require "./develop/abi/channel.pl"; my $r = Channel::connect_local("worker"); print $r->("hello"), "\\n"'
@@ -37,7 +37,7 @@ tested with concurrent Perl interpreters. No amd64 runs were performed.
 
 ## Which dependencies changed?
 
-The [original bridge](https://github.com/skaji/perl-pure-native/blob/b33e0e2/native/bridge.c) uses Perl_call_pv to pass
+The [original bridge](https://github.com/skaji/perl-standalone-native/blob/b33e0e2/native/bridge.c) uses Perl_call_pv to pass
 the incoming arguments to a Perl callback and consume their stack mark.
 Perl_get_sv finds the localized input and output. Perl_sv_2pv_flags reads
 the input and Perl_sv_setpvn copies the result into the output.

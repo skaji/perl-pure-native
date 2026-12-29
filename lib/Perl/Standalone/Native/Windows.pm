@@ -1,4 +1,4 @@
-package Perl::Pure::Native::Windows;
+package Perl::Standalone::Native::Windows;
 use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);
@@ -13,7 +13,7 @@ require Win32 if $^O eq 'MSWin32';
 my @mappings;
 
 sub load ($bytes, $write_image) {
-    my $dir = File::Temp->newdir('ppn-XXXXXXXX', TMPDIR => 1);
+    my $dir = File::Temp->newdir('psn-XXXXXXXX', TMPDIR => 1);
     my $fh = File::Temp->new(DIR => "$dir", SUFFIX => '.dll');
     $write_image->($fh, $bytes);
     my $path = File::Spec->rel2abs($fh->filename);

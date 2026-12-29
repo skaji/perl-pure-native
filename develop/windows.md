@@ -9,7 +9,7 @@ perl -Ilib eg/reverse.pl hello
 ```
 
 Alternatively, run
-`perl-pure-native --module My::App::Images eg/reverse.c` with the
+`perl-standalone-native --module My::App::Images eg/reverse.c` with the
 installed command. MinGW exports the example function automatically.
 If your project controls exports, explicitly export each symbol by name.
 
@@ -31,7 +31,7 @@ return type for `Perl_call_pv` on each side of Perl 5.40.
 
 ## DLL lifetime
 
-[Windows.pm](../lib/Perl/Pure/Native/Windows.pm) writes each embedded
+[Windows.pm](../lib/Perl/Standalone/Native/Windows.pm) writes each embedded
 image into a fresh temporary directory. It loads the DLL by absolute
 path and retains it until interpreter teardown. Use a private, trusted
 temporary directory. Windows locks mapped DLLs, so each cloned Perl

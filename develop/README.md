@@ -7,7 +7,7 @@ a CPAN release.
 ## Run the example and tests
 
 Run from the repository root. The example uses the checked-in
-[bridge images](../lib/Perl/Pure/Native/Bridge.pm).
+[bridge images](../lib/Perl/Standalone/Native/Bridge.pm).
 
 ```sh
 cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
@@ -26,7 +26,7 @@ before loading the images. The bridge test under `xt/`
 builds a temporary library with two symbols and exercises both file
 and embedded loading, including nested calls to different functions.
 The CLI test compiles a source file, repackages the resulting library
-and runs a single-file Perl application. Set `PPN_REQUIRE_BRIDGE=1` to
+and runs a single-file Perl application. Set `PSN_REQUIRE_BRIDGE=1` to
 fail if the current target is unsupported.
 
 ## Refresh the reverse test images
@@ -50,7 +50,7 @@ On each FreeBSD architecture, build the native library with Clang.
 
 ```sh
 mkdir -p native-build
-target=$(perl -Ilib -MPerl::Pure::Native -e 'print Perl::Pure::Native::target()')
+target=$(perl -Ilib -MPerl::Standalone::Native -e 'print Perl::Standalone::Native::target()')
 cc -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
   -Wl,-z,defs,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s \
   eg/reverse.c -o "native-build/reverse-$target"
@@ -82,7 +82,7 @@ in a single invocation. Keep this fixture under `t/lib` so it stays out of
 the installed library.
 
 ```sh
-perl -Ilib script/perl-pure-native --module My::App::Images --output-dir t/lib \
+perl -Ilib script/perl-standalone-native --module My::App::Images --output-dir t/lib \
   --image darwin-amd64=native-build/reverse-darwin-amd64 \
   --image darwin-arm64=native-build/reverse-darwin-arm64 \
   --image freebsd-amd64=native-build/reverse-freebsd-amd64 \
@@ -105,7 +105,7 @@ on the C stack and holds 16,401 bytes. A check after the call cannot
 protect against a write past its end.
 
 ```perl
-my $library = Perl::Pure::Native->load('./reverse.so');
+my $library = Perl::Standalone::Native->load('./reverse.so');
 my $reverse = $library->function('reverse');
 ```
 
@@ -114,7 +114,7 @@ libraries mapped and caches functions per library. Only use trusted
 symbol names with the exact signature. Dynamic symbol lookup can also
 find functions in dependencies and cannot check their types.
 
-Use [perl-pure-native](../script/perl-pure-native) to distribute a
+Use [perl-standalone-native](../script/perl-standalone-native) to distribute a
 library as Perl data. It produces a module with an `images()` function
 returning one entry per supplied target. This is the format of each
 entry, where `$bytes` holds the raw library for `$target`.
@@ -127,7 +127,7 @@ use MIME::Base64 qw(encode_base64);
 $images->{$target} = [sha256_hex($bytes), encode_base64(compress($bytes, 9))];
 ```
 
-At runtime call `Perl::Pure::Native->load($images)->function('reverse')`.
+At runtime call `Perl::Standalone::Native->load($images)->function('reverse')`.
 The digest detects packaging errors. Trust must come from the distribution.
 Earlier images that linked the transform into a private bridge must be
 rebuilt as standalone libraries.
@@ -142,10 +142,10 @@ including unrelated modules.
 
 ```sh
 stage=$(mktemp -d)
-perl -Ilib script/perl-pure-native --module My::App::Images --output-dir "$stage/lib" eg/reverse.c
-mkdir -p "$stage/lib/Perl/Pure/Native"
-cp lib/Perl/Pure/Native.pm "$stage/lib/Perl/Pure/"
-cp lib/Perl/Pure/Native/Bridge.pm lib/Perl/Pure/Native/Memfd.pm lib/Perl/Pure/Native/Windows.pm "$stage/lib/Perl/Pure/Native/"
+perl -Ilib script/perl-standalone-native --module My::App::Images --output-dir "$stage/lib" eg/reverse.c
+mkdir -p "$stage/lib/Perl/Standalone/Native"
+cp lib/Perl/Standalone/Native.pm "$stage/lib/Perl/Standalone/"
+cp lib/Perl/Standalone/Native/Bridge.pm lib/Perl/Standalone/Native/Memfd.pm lib/Perl/Standalone/Native/Windows.pm "$stage/lib/Perl/Standalone/Native/"
 cp eg/embedded.pl "$stage/"
 (cd "$stage" && fatpack file embedded.pl > reverse.pl)
 perl "$stage/reverse.pl" hello
@@ -183,7 +183,7 @@ test the result on that target. Leave local images under `native-build/`.
 all user libraries. The loader selects one using Perl's multiplicity
 setting and the change in the return type of `Perl_call_pv` in Perl 5.40.
 The module requires Perl 5.24 or later. Development releases and newer
-stable releases use the same [ABI checks](../lib/Perl/Pure/Native.pm).
+stable releases use the same [ABI checks](../lib/Perl/Standalone/Native.pm).
 Taint mode and builds advertising `-DPERL_RC_STACK` are excluded.
 
 The binding assumes that `DynaLoader::dl_find_symbol` returns the numeric

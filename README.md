@@ -1,10 +1,10 @@
-# Perl::Pure::Native
+# Perl::Standalone::Native
 
 Call a C function from Perl with one byte string in and one byte string out.
 Write ordinary C using standard headers. You can ship the compiled code in
 a Perl module so your users need no compiler or separate copy of your library.
 
-Perl::Pure::Native requires Perl 5.24 or later and core modules. It includes
+Perl::Standalone::Native requires Perl 5.24 or later and core modules. It includes
 prebuilt bridges for the following platforms.
 
 | Platform | Architectures |
@@ -16,11 +16,11 @@ prebuilt bridges for the following platforms.
 
 ## Package a C function
 
-Start with [reverse.c](eg/reverse.c). After installing Perl::Pure::Native,
+Start with [reverse.c](eg/reverse.c). After installing Perl::Standalone::Native,
 run this command from the example directory.
 
 ```sh
-perl-pure-native --module My::App::Images reverse.c
+perl-standalone-native --module My::App::Images reverse.c
 ```
 
 This compiles for the current platform and writes `lib/My/App/Images.pm`.
@@ -29,17 +29,17 @@ Run [embedded.pl](eg/embedded.pl) with `perl -Ilib embedded.pl hello`.
 ```perl
 use v5.24;
 use My::App::Images;
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 
-my $lib = Perl::Pure::Native->load(My::App::Images::images());
+my $lib = Perl::Standalone::Native->load(My::App::Images::images());
 my $reverse = $lib->function('reverse');
 say $reverse->('hello');  # olleh
 ```
 
 To try the command from a checkout, use
-`perl -Ilib script/perl-pure-native --module My::App::Images eg/reverse.c`
+`perl -Ilib script/perl-standalone-native --module My::App::Images eg/reverse.c`
 from the repository root. If a Windows installer supplies only the
-extensionless script, use `perl -S perl-pure-native` with the installation's
+extensionless script, use `perl -S perl-standalone-native` with the installation's
 `bin` directory on `PATH`.
 
 ## Ship to multiple platforms
@@ -49,7 +49,7 @@ the targets you want to ship in a single invocation. Each run replaces
 the generated module.
 
 ```sh
-perl-pure-native --module My::App::Images \
+perl-standalone-native --module My::App::Images \
   --image darwin-arm64=out/mac/reverse.dylib \
   --image linux-amd64=out/linux/reverse.so \
   --image windows-amd64=out/windows/reverse.dll
@@ -57,7 +57,7 @@ perl-pure-native --module My::App::Images \
 
 The loader chooses the matching image at runtime. Any external libraries
 your code links against must also be available. See the
-[command documentation](script/perl-pure-native) for all target names.
+[command documentation](script/perl-standalone-native) for all target names.
 
 ## Load a library directly
 
@@ -74,7 +74,7 @@ On Windows, use `gcc -O3 -std=c11 -shared eg/reverse.c -o reverse.dll` and the s
 Perl command. In your application, pass the path to `load`.
 
 ```perl
-my $lib = Perl::Pure::Native->load('./reverse.so');
+my $lib = Perl::Standalone::Native->load('./reverse.so');
 ```
 
 ## Calling convention

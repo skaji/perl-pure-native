@@ -4,8 +4,8 @@
 typedef void (*BridgeProc)(void);
 
 /* Each entry point supplies the exact function types for its ABI. */
-extern BridgeProc ppn_call_pv;
-extern BridgeProc ppn_get_sv;
-extern BridgeProc ppn_sv_2pv_flags;
-extern BridgeProc ppn_sv_setpvn;
+extern BridgeProc psn_call_pv;
+extern BridgeProc psn_get_sv;
+extern BridgeProc psn_sv_2pv_flags;
+extern BridgeProc psn_sv_setpvn;
 #endif

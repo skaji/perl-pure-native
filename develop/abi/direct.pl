@@ -2,10 +2,10 @@ use v5.24;
 use warnings;
 use Config;
 use DynaLoader ();
-use Perl::Pure::Native ();
+use Perl::Standalone::Native ();
 
 package Experiment;
-Perl::Pure::Native::target();
+Perl::Standalone::Native::target();
 my $path = './native-build/abi/reverse.so';
 my $lib = DynaLoader::dl_load_file($path, 0) or die DynaLoader::dl_error();
 my $name = $Config::Config{usemultiplicity} ? 'reverse_multi' : 'reverse_single';

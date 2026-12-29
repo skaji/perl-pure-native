@@ -8,7 +8,7 @@ use File::Spec;
 use File::Temp ();
 use MIME::Base64 qw(decode_base64);
 use Test::More;
-use Perl::Pure::Native::CLI ();
+use Perl::Standalone::Native::CLI ();
 
 my $dir = File::Temp->newdir;
 my $root = "$dir/output dir";
@@ -16,7 +16,7 @@ my $path = File::Spec->rel2abs("$root/My/App/Images.pm");
 
 my sub run (@args) {
     open local *STDOUT, '>', \my $output or die $!;
-    Perl::Pure::Native::CLI::run(@args);
+    Perl::Standalone::Native::CLI::run(@args);
     return $output;
 }
 

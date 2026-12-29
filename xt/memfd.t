@@ -5,12 +5,12 @@ use experimental qw(lexical_subs signatures);
 use Test::More;
 use Config;
 use Fcntl ();
-use Perl::Pure::Native::Memfd ();
+use Perl::Standalone::Native::Memfd ();
 
 my $fh;
 {
     local $^F = 4096;
-    $fh = Perl::Pure::Native::Memfd::create();
+    $fh = Perl::Standalone::Native::Memfd::create();
 }
 if ($^O ne 'linux') {
     ok !defined($fh), 'anonymous Linux file unavailable on other platforms';
@@ -25,7 +25,7 @@ ok fcntl($fh, Fcntl::F_GETFD(), 0) & Fcntl::FD_CLOEXEC(), 'closed on exec even w
 is((stat $fh)[2] & 0777, 0500, 'owner-only read and execute permissions');
 my $bytes = "\0\xffsample\n";
 is syswrite($fh, $bytes), length($bytes), 'write raw bytes';
-ok Perl::Pure::Native::Memfd::seal($fh), 'seal before loading';
+ok Perl::Standalone::Native::Memfd::seal($fh), 'seal before loading';
 ok sysseek($fh, 0, 0), 'rewind descriptor';
 ok !defined(syswrite($fh, 'x')), 'cannot overwrite sealed data';
 ok !truncate($fh, 1), 'cannot shrink sealed file';
@@ -39,14 +39,14 @@ ok !-l $path, 'descriptor path disappears';
 SKIP: {
     skip 'Perl threads unavailable', 2 unless $Config{useithreads} && eval { require threads; 1 };
     my $worker = threads->create(sub {
-        return defined(Perl::Pure::Native::Memfd::create()) ? 1 : 0;
+        return defined(Perl::Standalone::Native::Memfd::create()) ? 1 : 0;
     });
     is $worker->join, 0, 'avoid reusing a worker fd path after its interpreter exits';
-    ok Perl::Pure::Native::Memfd::create(), 'the main interpreter can still use memfd';
+    ok Perl::Standalone::Native::Memfd::create(), 'the main interpreter can still use memfd';
 }
 
 close STDIN or die "Cannot close stdin: $!";
-my $low_fd = Perl::Pure::Native::Memfd::create();
+my $low_fd = Perl::Standalone::Native::Memfd::create();
 ok !defined($low_fd), 'decline to reuse a standard descriptor';
 ok !-l '/proc/self/fd/0', 'leave stdin closed on fallback';
 done_testing;

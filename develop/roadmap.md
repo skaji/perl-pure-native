@@ -5,15 +5,15 @@ see [development](README.md), [bridge refresh](refresh-bridge.md),
 [Windows](windows.md) and the [release checklist](release.md).
 
 The goal is for an author to turn a C function into a distributable Perl
-module. Recipients should be able to call it with Perl::Pure::Native and
+module. Recipients should be able to call it with Perl::Standalone::Native and
 core modules, without a compiler or a separate shared library. Keep the
 current byte-buffer signature and the four Perl API functions for this
 release.
 
 ## 1. Generate application images
 
-Install `script/perl-pure-native` through Module::Build::Tiny. Move argument
-handling into `lib/Perl/Pure/Native/CLI.pm` if it grows beyond a small
+Install `script/perl-standalone-native` through Module::Build::Tiny. Move argument
+handling into `lib/Perl/Standalone/Native/CLI.pm` if it grows beyond a small
 script. Keep build-time modules out of the runtime loader.
 
 Start with a shared library as input. Let authors who already have a build
@@ -22,9 +22,9 @@ single C source for the host using the local compiler. Both forms should
 produce the same module structure.
 
 ```sh
-perl-pure-native --module My::App::Images eg/reverse.c
+perl-standalone-native --module My::App::Images eg/reverse.c
 
-perl-pure-native --module My::App::Images \
+perl-standalone-native --module My::App::Images \
   --image darwin-arm64=out/mac/reverse.dylib \
   --image linux-amd64=out/linux/reverse.so
 ```
@@ -36,9 +36,9 @@ and project-specific linker flags can stay in the author's build system.
 ```perl
 use v5.24;
 use My::App::Images;
-use Perl::Pure::Native;
+use Perl::Standalone::Native;
 
-my $lib = Perl::Pure::Native->load(My::App::Images::images());
+my $lib = Perl::Standalone::Native->load(My::App::Images::images());
 say $lib->function('reverse')->('hello');  # olleh
 ```
 
@@ -56,7 +56,7 @@ single-file Perl application containing the generated module.
 
 ## 2. Build and verify Bridge.pm on GitHub Actions
 
-Keep [Bridge.pm](../lib/Perl/Pure/Native/Bridge.pm) in Git. The
+Keep [Bridge.pm](../lib/Perl/Standalone/Native/Bridge.pm) in Git. The
 [perl-dist release model](https://github.com/skaji/perl-dist#release-model)
 requires every shipped file to be present in the tagged tree. A bridge
 refresh is a separate operation before tagging. Perl-only changes that

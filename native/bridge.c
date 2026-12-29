@@ -25,10 +25,10 @@ typedef struct cv CV;
 enum { G_VOID = 1, G_DISCARD = 4 };
 #ifdef _WIN32
 #include "win-api.h"
-#define Perl_call_pv ((Count (*)(CTX const char *, int))ppn_call_pv)
-#define Perl_get_sv ((SV *(*)(CTX const char *, int))ppn_get_sv)
-#define Perl_sv_2pv_flags ((char *(*)(CTX SV *, size_t *, unsigned))ppn_sv_2pv_flags)
-#define Perl_sv_setpvn ((void (*)(CTX SV *, const char *, size_t))ppn_sv_setpvn)
+#define Perl_call_pv ((Count (*)(CTX const char *, int))psn_call_pv)
+#define Perl_get_sv ((SV *(*)(CTX const char *, int))psn_get_sv)
+#define Perl_sv_2pv_flags ((char *(*)(CTX SV *, size_t *, unsigned))psn_sv_2pv_flags)
+#define Perl_sv_setpvn ((void (*)(CTX SV *, const char *, size_t))psn_sv_setpvn)
 #define EXPORT __declspec(dllexport)
 #else
 #define EXPORT __attribute__((visibility("default")))
@@ -38,7 +38,7 @@ extern char *Perl_sv_2pv_flags(CTX SV *, size_t *, unsigned);
 extern void Perl_sv_setpvn(CTX SV *, const char *, size_t);
 #endif
 
-#define PACKAGE "Perl::Pure::Native::"
+#define PACKAGE "Perl::Standalone::Native::"
 
 EXPORT void ENTRY(CTX CV *cv)
 {
