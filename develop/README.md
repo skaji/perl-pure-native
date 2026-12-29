@@ -103,3 +103,8 @@ terminates processes that attempt the memfd syscall.
 
 See [the ABI experiments](abi/README.md) for three alternative ways to
 invoke the same C transform and compare the dependencies and overhead.
+
+## Future platforms
+
+The [Windows design notes](windows.md) outline a proposed bridge DLL
+for Strawberry Perl on AMD64 and the compatibility checks still needed.
