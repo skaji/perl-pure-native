@@ -1,5 +1,8 @@
 # Developing the native bridge
 
+See the [CPAN release roadmap](roadmap.md) for planned CLI, bridge CI,
+Windows and packaging work.
+
 ## Run the example and tests
 
 Run from the repository root. The example uses the checked-in
