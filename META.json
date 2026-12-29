@@ -1,5 +1,5 @@
 {
-   "abstract" : "blah blah blah",
+   "abstract" : "Call native byte transformations from embedded binaries",
    "author" : [
       "Shoichi Kaji <skaji@cpan.org>"
    ],
@@ -29,6 +29,9 @@
       "Perl::Pure::Native" : {
          "file" : "lib/Perl/Pure/Native.pm",
          "version" : "v0.0.1"
+      },
+      "Perl::Pure::Native::Memfd" : {
+         "file" : "lib/Perl/Pure/Native/Memfd.pm"
       }
    },
    "release_status" : "stable",
