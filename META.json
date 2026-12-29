@@ -1,5 +1,5 @@
 {
-   "abstract" : "Call native byte transformations from embedded binaries",
+   "abstract" : "Call native byte transformations using a bundled bridge",
    "author" : [
       "Shoichi Kaji <skaji@cpan.org>"
    ],
@@ -29,6 +29,9 @@
       "Perl::Pure::Native" : {
          "file" : "lib/Perl/Pure/Native.pm",
          "version" : "v0.0.1"
+      },
+      "Perl::Pure::Native::Bridge" : {
+         "file" : "lib/Perl/Pure/Native/Bridge.pm"
       },
       "Perl::Pure::Native::Memfd" : {
          "file" : "lib/Perl/Pure/Native/Memfd.pm"

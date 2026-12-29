@@ -1,4 +1,4 @@
-#include "bridge.h"
+#include "reverse.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -30,7 +30,7 @@ static int dispatch(void)
     unsigned char in[CAP], out[CAP];
     uint32_t len;
     if (!transfer(0, &len, sizeof len) || len > CAP || !transfer(0, in, len)) return 0;
-    size_t n = transform(in, len, out, CAP);
+    size_t n = reverse(in, len, out, CAP);
     len = n > CAP ? UINT32_MAX : (uint32_t)n;
     return transfer(1, &len, sizeof len) && (n > CAP || transfer(1, out, n));
 }

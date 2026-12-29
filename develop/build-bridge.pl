@@ -6,7 +6,7 @@ use File::Path qw(make_path);
 use File::Temp;
 use POSIX ();
 
-# Build one target at a time. No Perl headers, libperl or libcrypto.
+# Build one target at a time. No Perl headers, libperl or application code.
 my $darwin = $^O eq 'darwin';
 die "Expected Linux or macOS\n" unless $darwin || $^O eq 'linux';
 my $machine = (POSIX::uname())[4];
@@ -58,18 +58,17 @@ my @flags = (@platform, qw(-O3 -std=c11 -fPIC -ffreestanding -fno-builtin
 my @link = $darwin ? ('-bundle', '-undefined', 'dynamic_lookup', '-Wl,-dead_strip')
                    : ('-shared', '-nostdlib', '-Wl,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s');
 
-my $name = 'reverse';
+my $name = 'bridge';
 my $capacity = 16385;
 my @bridge;
 for my $abi (qw(single single_wide multi multi_wide)) {
     push @bridge, "$dir/$abi.o";
-    run($cc, @flags, "-DENTRY=bridge_v1_${name}_$abi", "-DOUTPUT_CAPACITY=$capacity",
+    run($cc, @flags, "-DENTRY=bridge_v1_$abi", "-DOUTPUT_CAPACITY=$capacity",
         $abi =~ /^multi/ ? '-DMULTI' : (), $abi =~ /wide$/ ? '-DWIDE' : (),
         '-c', 'native/bridge.c', '-o', $bridge[-1]);
 }
 my $path = "native-build/$name-$target";
-run($cc, @flags, @link, @bridge, "native/$name.c",
-    '-o', "$dir/$name");
+run($cc, @flags, @link, @bridge, '-o', "$dir/$name");
 inspect("$dir/$name");
 require File::Copy;
 File::Copy::copy("$dir/$name", $path) or die "Copy $path: $!";

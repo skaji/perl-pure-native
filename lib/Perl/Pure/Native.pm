@@ -17,7 +17,7 @@ use POSIX ();
 sub target () {
     my $minor = (split /\./, sprintf('%vd', $^V))[1];
     die "Unsupported native Perl ABI" unless $^V ge v5.24.0 && $^V lt v5.45.0
-        && !($minor % 2) && $Config{usedl} && $Config{ptrsize} == 8
+        && !($minor % 2) && $Config{usedl} && $Config{ptrsize} == 8 && $Config{uvsize} == 8
         && $Config{ccflags} !~ /-DPERL_RC_STACK\b/
         && $Config{sizesize} == 8 && $Config{i32size} == 4 && $Config{intsize} == 4
         && $Config{byteorder} eq '12345678' && !${^TAINT};
@@ -69,7 +69,7 @@ my sub load_file ($bytes) {
     return { lib => $lib, path => $path };
 }
 
-our ($input, $output);
+our ($binding, $input, $output);
 sub _collect ($bytes) {
     die "Native bridge requires bytes" if !defined($bytes) || ref($bytes) || utf8::is_utf8($bytes);
     $input = $bytes;
@@ -93,24 +93,59 @@ my sub load_image ($digest, $encoded, $mode) {
 # Only pass trusted images built into the application. The digest catches
 # packaging errors and identifies a loaded image. It cannot establish trust.
 my %loaded;
-sub load ($class, $operation, $images, $mode = 'auto') {
-    die "Invalid native operation" unless $operation =~ /\A[a-z][a-z0-9_]*\z/;
-    die "Unknown native loader" unless $mode eq 'auto' || $mode eq 'file';
-    my $target = target();
+my sub embedded ($images, $target, $mode) {
     my $image = $images->{$target} or die "No native image for $target";
     my ($digest, $encoded) = $image->@*;
+    die "Invalid native digest" unless $digest =~ /\A[0-9a-f]{64}\z/;
     # Retain each mapping and its fd even if symbol lookup fails. dlopen
     # can cache /proc/self/fd/N by name after that descriptor is recycled.
-    my $handle = $loaded{$digest} //= load_image($digest, $encoded, $mode);
-    return $handle->{calls}{$operation} if $handle->{calls}{$operation};
-    my $id = $operation . '_' . $digest;
-    my $symbol = "bridge_v1_${operation}_" . ($Config{usemultiplicity} ? 'multi' : 'single');
+    return $loaded{$digest} //= load_image($digest, $encoded, $mode);
+}
+
+my sub find_symbol ($handle, $name) {
+    return DynaLoader::dl_find_symbol($handle->{lib}, $name)
+        || die "Missing $name: " . loader_error();
+}
+
+my sub install_bridge ($target, $mode) {
+    require Perl::Pure::Native::Bridge;
+    my $handle = embedded(Perl::Pure::Native::Bridge::images(), $target, $mode);
+    my $symbol = 'bridge_v1_' . ($Config{usemultiplicity} ? 'multi' : 'single');
     $symbol .= '_wide' if $^V ge v5.40.0;
-    my $addr = DynaLoader::dl_find_symbol($handle->{lib}, $symbol)
-        or die "Missing $symbol: " . loader_error();
-    my $invoke = DynaLoader::dl_install_xsub(__PACKAGE__ . "::_invoke_$id", $addr, $handle->{path})
-        or die "Cannot register $symbol";
-    return $handle->{calls}{$operation} = sub ($bytes) {
+    my $addr = find_symbol($handle, $symbol);
+    return DynaLoader::dl_install_xsub(__PACKAGE__ . '::_invoke', $addr, $handle->{path})
+        || die "Cannot register $symbol";
+}
+
+my sub from_path ($source) {
+    require Cwd;
+    die "Expected a library path" if !defined($source) || ref($source) || $source =~ /\0/;
+    my $path = Cwd::abs_path($source);
+    die "No native library at $source" unless defined($path) && -f $path;
+    return $loaded{$path} if $loaded{$path};
+    my $lib = DynaLoader::dl_load_file($path, 0) or die "Load $path: " . loader_error();
+    return $loaded{$path} = { lib => $lib, path => $path };
+}
+
+sub load ($class, $source, $mode = 'auto') {
+    die "Unknown native loader" unless $mode eq 'auto' || $mode eq 'file';
+    my $target = target();
+    my $handle = ref($source) eq 'HASH'
+        ? embedded($source, $target, $mode)
+        : from_path($source);
+    state $invoke;
+    $invoke //= install_bridge($target, $mode);
+    return bless { handle => $handle, invoke => $invoke }, $class;
+}
+
+sub function ($self, $name) {
+    die "Invalid native function" unless defined($name) && !ref($name)
+        && $name =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
+    return $self->{handle}{calls}{$name} if $self->{handle}{calls}{$name};
+    my $pointer = pack('J', find_symbol($self->{handle}, $name));
+    my $invoke = $self->{invoke};
+    return $self->{handle}{calls}{$name} = sub ($bytes) {
+        local $binding = $pointer;
         local ($input, $output);
         $invoke->($bytes);
         return $output;
@@ -124,37 +159,56 @@ __END__
 
 =head1 NAME
 
-Perl::Pure::Native - Call native byte transformations from embedded binaries
+Perl::Pure::Native - Call native byte transformations using a bundled bridge
 
 =head1 SYNOPSIS
 
   use Perl::Pure::Native;
-  use Perl::Pure::Native::Reverse; # Generated example
 
-  my $reverse = Perl::Pure::Native->load(
-      'reverse', Perl::Pure::Native::Reverse::images(),
-  );
-  say $reverse->('hello');
+  my $lib = Perl::Pure::Native->load('./reverse.so');
+  my $reverse = $lib->function('reverse');
+  say $reverse->('hello');  # olleh
 
 =head1 DESCRIPTION
 
-This experimental module loads a trusted native image for the current
-platform using core Perl modules. An incompatible image can crash Perl.
-The SHA-256 digest detects packaging errors and cannot establish trust.
+This experimental module ships a prebuilt bridge for Linux and macOS
+on amd64 and arm64. Only load trusted libraries and bind functions
+whose exact C signature you know. A wrong signature can crash Perl.
 
 =head2 load
 
-  my $call = Perl::Pure::Native->load($operation, $images, 'auto');
+  my $lib = Perl::Pure::Native->load($path);
+  my $lib = Perl::Pure::Native->load($images, 'file');
 
-C<$images> maps platform names such as C<darwin-arm64> to array references
-containing a SHA-256 hex digest and the Base64-encoded zlib-compressed image.
-Loading dies on error. The default mode tries a Linux memfd when available
-and falls back to a temporary file. Use C<file> to skip the memfd attempt
-on first load. Loaded images are cached by digest.
+Supply a path to a shared library or a hash reference mapping platform
+names such as C<darwin-arm64> to array references containing a SHA-256
+hex digest and the Base64-encoded zlib-compressed library. The digest
+checks for packaging errors. It cannot establish trust.
 
-The returned code reference takes a single byte string without the UTF-8
-flag. It returns bytes on success (including an empty string) or C<undef>
-when the operation fails. Invalid arguments raise an exception.
+The default C<auto> loader tries a Linux memfd for embedded images,
+including the bridge, and falls back to a temporary file. Use C<file>
+to skip the memfd attempt before the first load. Paths are opened
+directly. Libraries remain loaded for the lifetime of the process.
+Loading and symbol lookup raise exceptions on failure.
+
+=head2 function
+
+  my $call = $lib->function('reverse');
+  my $result = $call->($bytes);
+
+Each exported function must follow this C calling convention.
+
+  size_t reverse(const unsigned char *in, size_t len,
+                 unsigned char *out, size_t capacity);
+
+Read at most C<len> bytes and write at most C<capacity> bytes (currently
+16,385). The buffers are valid only during the call. Return the number
+of output bytes, or C<SIZE_MAX> on failure. The module cannot check a
+function's type or prevent buffer overruns.
+
+The code reference takes one byte string without the UTF-8 flag and
+returns bytes, including an empty string. A returned size greater than
+the capacity yields C<undef>. Invalid arguments raise an exception.
 
 =head1 ARTIFACT ATTESTATIONS
 

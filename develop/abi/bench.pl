@@ -2,12 +2,11 @@ use v5.24;
 use warnings;
 use Time::HiRes qw(clock_gettime CLOCK_MONOTONIC);
 use Perl::Pure::Native;
-use Perl::Pure::Native::Reverse;
 
-my $original = Perl::Pure::Native->load('reverse', Perl::Pure::Native::Reverse::images());
+my $bundled = Perl::Pure::Native->load('./reverse.so')->function('reverse');
 require './develop/abi/direct.pl';
 require './develop/abi/channel.pl';
-my @jobs = (['original', $original], ['direct', \&Experiment::run], map { [$_, Channel::connect_local($_)] } qw(sync worker));
+my @jobs = (['bundled', $bundled], ['direct', \&Experiment::run], map { [$_, Channel::connect_local($_)] } qw(sync worker));
 alarm 60;
 for my $len (5, 16384) {
     my $input = 'h' . ('x' x ($len - 2)) . 'o';

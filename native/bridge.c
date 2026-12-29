@@ -1,4 +1,4 @@
-#include "bridge.h"
+#include <stddef.h>
 #include "wipe.h"
 
 /* Build the four entry points separately. No interpreter structures are
@@ -17,6 +17,9 @@ typedef ptrdiff_t Count;
 typedef int Count;
 #endif
 
+typedef size_t (*Transform)(const unsigned char *, size_t, unsigned char *, size_t);
+_Static_assert(sizeof(Transform) == 8, "Expected a 64-bit function pointer");
+
 typedef struct sv SV;
 typedef struct cv CV;
 enum { G_VOID = 1, G_DISCARD = 4 };
@@ -34,6 +37,16 @@ void ENTRY(CTX CV *cv)
     /* Reuse the incoming mark and arguments. The callback consumes them
      * and returns no stack values, even when the operation fails. */
     Perl_call_pv(ARG PACKAGE "_collect", G_VOID | G_DISCARD);
+    /* Only the binding supplies the address. Input bytes are independent. */
+    SV *binding = Perl_get_sv(ARG PACKAGE "binding", 0);
+    if (!binding) return;
+    size_t size;
+    const char *address = Perl_sv_2pv_flags(ARG binding, &size, 0);
+    Transform transform;
+    if (!address || size != sizeof transform) return;
+    __builtin_memcpy(&transform, address, sizeof transform);
+    if (!transform) return;
+
     SV *input = Perl_get_sv(ARG PACKAGE "input", 0);
     SV *output = Perl_get_sv(ARG PACKAGE "output", 0);
     if (!input || !output) return;

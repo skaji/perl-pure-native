@@ -17,9 +17,8 @@ fresh process from the repository root. Use only locally built images.
 ```sh
 sh develop/abi/build.sh
 perl -Ilib develop/abi/check.pl
-perl develop/build-native.pl
-perl develop/embed-native.pl
-perl -Ilib -Inative-build/lib develop/abi/bench.pl
+cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+perl -Ilib develop/abi/bench.pl
 ```
 
 The build prints undefined symbols for direct, worker and sync in that
@@ -38,7 +37,7 @@ tested with concurrent Perl interpreters. No amd64 runs were performed.
 
 ## Which dependencies changed?
 
-The [original bridge](../../native/bridge.c) uses Perl_call_pv to pass
+The [original bridge](https://github.com/skaji/perl-pure-native/blob/b33e0e2/native/bridge.c) uses Perl_call_pv to pass
 the incoming arguments to a Perl callback and consume their stack mark.
 Perl_get_sv finds the localized input and output. Perl_sv_2pv_flags reads
 the input and Perl_sv_setpvn copies the result into the output.
@@ -86,6 +85,9 @@ pthread_create and pthread_detach at GLIBC_2.34. Its portability across
 libc versions and implementations would need separate work.
 
 ## Warm measurements
+
+The original measurements used a statically linked transform. The current
+benchmark labels the separately loaded implementation `bundled`.
 
 Median microseconds per call across nine batches of 5,000 reversals.
 The benchmark rotates the order and checks results outside each batch.

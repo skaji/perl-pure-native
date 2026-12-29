@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "bridge.h"
+#include "reverse.h"
 
 /* Experimental only. The Perl wrapper must restore the mark on sub exit. */
 #ifdef MULTI
@@ -30,6 +30,6 @@ void ENTRY(CTX CV *cv)
     size_t available = size - sizeof len;
     if (len > available) return;
     unsigned char *input = p + sizeof len;
-    size_t n = transform(input, len, input + len, available - len);
+    size_t n = reverse(input, len, input + len, available - len);
     __builtin_memcpy(p, &n, sizeof n);
 }

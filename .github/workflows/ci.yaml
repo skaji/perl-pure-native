@@ -23,10 +23,12 @@ jobs:
           perl-version: ${{ matrix.perl-version }}
       - name: Install Dependencies
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: perl develop/build-native.pl
-      - run: perl develop/embed-native.pl
-      - run: perl -Ilib -Inative-build/lib eg/reverse.pl
+      - run: cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+      - run: perl -Ilib eg/reverse.pl hello
       - run: prove -lr t xt
+      - run: perl develop/build-bridge.pl
+      - run: perl develop/embed-bridge.pl
+      - run: perl -Inative-build/lib -Ilib xt/bridge.t
   test-macos:
     runs-on: macos-latest
     steps:
@@ -34,10 +36,12 @@ jobs:
       - run: /usr/bin/perl -V
       - name: Install Dependencies
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | sudo -H /usr/bin/perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: /usr/bin/perl develop/build-native.pl
-      - run: /usr/bin/perl develop/embed-native.pl
-      - run: /usr/bin/perl -Ilib -Inative-build/lib eg/reverse.pl
+      - run: cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+      - run: /usr/bin/perl -Ilib eg/reverse.pl hello
       - run: /usr/bin/prove -lr t xt
+      - run: /usr/bin/perl develop/build-bridge.pl
+      - run: /usr/bin/perl develop/embed-bridge.pl
+      - run: /usr/bin/perl -Inative-build/lib -Ilib xt/bridge.t
   test-windows:
     runs-on: windows-latest
     steps:

@@ -6,21 +6,34 @@ use Test::More;
 use Config;
 use File::Temp ();
 
-use lib 'native-build/lib';
-plan skip_all => 'Build the reverse example first'
-    unless -f 'native-build/lib/Perl/Pure/Native/Reverse.pm';
+use Perl::Pure::Native;
+use Compress::Zlib qw(compress);
+use Digest::SHA qw(sha256_hex);
+use MIME::Base64 qw(encode_base64);
 
-require Perl::Pure::Native;
-require Perl::Pure::Native::Reverse;
 my $bridge = 'Perl::Pure::Native';
-my $target = Perl::Pure::Native::target();
-my $images = Perl::Pure::Native::Reverse::images();
-my ($digest, $data) = $images->{$target}->@*;
+my $target = eval { Perl::Pure::Native::target() };
+plan skip_all => $@ unless $target;
 
-eval { $bridge->load('reverse', {}) };
+my $dir = File::Temp->newdir;
+my $library = "$dir/test.so";
+system($ENV{CC} // 'cc', '-O3', '-shared', '-fPIC', 'native/reverse.c',
+    'xt/identity.c', '-o', $library) == 0 or die "Cannot build test library";
+my $bytes = do {
+    open my $fh, '<:raw', $library or die "Open $library: $!";
+    local $/;
+    <$fh>;
+};
+my $digest = sha256_hex($bytes);
+my $data = encode_base64(compress($bytes));
+my $images = { $target => [$digest, $data] };
+
+eval { $bridge->load("$dir/missing.so") };
+like $@, qr/No native library/, 'missing library';
+eval { $bridge->load({}) };
 like $@, qr/No native image/, 'unsupported target';
 for my $bad (['0' x 64, $data], [$digest, substr($data, 0, 20)]) {
-    eval { $bridge->load('reverse', { $target => $bad }) };
+    eval { $bridge->load({ $target => $bad }) };
     like $@, qr/Corrupt native image/, 'reject corrupt package before loading';
 }
 
@@ -30,7 +43,7 @@ my ($path, $invoke);
 {
     no warnings 'redefine';
     local *DynaLoader::dl_load_file = sub { $path = $_[0]; die "mapping prohibited\n" };
-    eval { $bridge->load('reverse', $images, 'file') };
+    eval { $bridge->load($images, 'file') };
     like $@, qr/mapping prohibited/, 'dlopen failure propagates';
     ok !-e $path, 'failed load removes temporary image';
 }
@@ -43,14 +56,23 @@ my ($path, $invoke);
         is((stat $path)[2] & 0777, 0600, 'only the owner can access the image');
         return $load->(@_);
     };
-    $invoke = $bridge->load('reverse', $images, 'file');
+    $invoke = $bridge->load($images, 'file')->function('reverse');
 }
 ok defined($path) && !-e $path, 'temporary image removed immediately';
-is $bridge->load('reverse', $images), $invoke, 'reuse installed operation';
-eval { $bridge->load('missing', $images) };
-like $@, qr/Missing bridge_v1_missing/, 'do not confuse operations';
+is $bridge->load($images)->function('reverse'), $invoke, 'reuse installed operation';
+my $lib = $bridge->load($library);
+my $identity = $lib->function('identity');
+is $identity->('abc'), 'abc', 'second symbol';
+is $lib->function('reverse')->('abc'), 'cba', 'first symbol from disk';
+is $identity->('abc'), 'abc', 'independent bindings';
+is $bridge->load($library)->function('identity'), $identity, 'reuse library by path';
+eval { $lib->function('missing') };
+like $@, qr/Missing missing/, 'missing symbol';
+eval { $lib->function("reverse\0x") };
+like $@, qr/Invalid native function/, 'reject truncated names';
 is $invoke->(''), '', 'empty output is distinct from failure';
 is $invoke->("abc\0\xff"), "\xff\0cba", 'binary bytes';
+is length($invoke->('x' x 16385)), 16385, 'full output buffer';
 is $invoke->('x' x 16386), undef, 'operation can decline input';
 for my $bad (undef, [], "\x{100}") {
     eval { $invoke->($bad) };
@@ -65,7 +87,7 @@ for my $bad (undef, [], "\x{100}") {
     local *Perl::Pure::Native::_collect = sub {
         $collect->(@_);
         if (!$depth++) {
-            is $invoke->('inner'), 'renni', 'nested callback';
+            is $identity->('inner'), 'inner', 'nested call to a different binding';
             is $invoke->('x' x 16386), undef, 'nested failure';
         }
     };
