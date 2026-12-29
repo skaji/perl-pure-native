@@ -23,7 +23,7 @@ perl -Ilib develop/abi/bench.pl
 
 The build prints undefined symbols for direct, worker and sync in that
 order. The last two use system libraries. To try the worker independently
-of the Perl::Pure::Native loader and its Perl version checks, run
+of the Perl::Pure::Native loader and its ABI checks, run
 
 ```sh
 perl -e 'require "./develop/abi/channel.pl"; my $r = Channel::connect_local("worker"); print $r->("hello"), "\\n"'

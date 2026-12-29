@@ -80,8 +80,8 @@ prove -lr t xt
 [bridge.c](../native/bridge.c) exports four XSUB entry points shared by
 all user libraries. The loader selects one using Perl's multiplicity
 setting and the change in the return type of `Perl_call_pv` in Perl 5.40.
-It accepts stable Perl 5.24 through 5.44 on little-endian 64-bit Linux
-and macOS, subject to the checks in [target](../lib/Perl/Pure/Native.pm).
+The module requires Perl 5.24 or later. Development releases and newer
+stable releases use the same [ABI checks](../lib/Perl/Pure/Native.pm).
 Taint mode and builds advertising `-DPERL_RC_STACK` are excluded.
 
 The binding assumes that `DynaLoader::dl_find_symbol` returns the numeric
@@ -90,8 +90,8 @@ per symbol. Three dynamically localized variables hold the binding, input
 and output so nested calls restore all three. The XSUB reuses the caller's
 stack mark to invoke `_collect`, then copies the address into a function
 pointer and calls it with the validated input. No interpreter structures
-are dereferenced. Test new Perl releases before extending the version
-range. A crash cannot be caught with `eval`.
+are dereferenced. Passing the checks does not guarantee compatibility
+with a new Perl release. A crash cannot be caught with `eval`.
 
 ## Loading embedded libraries
 

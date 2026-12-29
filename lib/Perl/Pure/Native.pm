@@ -12,15 +12,50 @@ use DynaLoader ();
 use MIME::Base64 qw(decode_base64);
 use POSIX ();
 
-# Restrict the XSUB to the ABI families we exercise. A wrong entry point
-# can crash the interpreter before an eval has a chance to recover.
+# bridge.c declares Perl API functions without including Perl headers.
+# A calling convention mismatch can crash Perl before eval can recover.
 sub target () {
-    my $minor = (split /\./, sprintf('%vd', $^V))[1];
-    die "Unsupported native Perl ABI" unless $^V ge v5.24.0 && $^V lt v5.45.0
-        && !($minor % 2) && $Config{usedl} && $Config{ptrsize} == 8 && $Config{uvsize} == 8
-        && $Config{ccflags} !~ /-DPERL_RC_STACK\b/
-        && $Config{sizesize} == 8 && $Config{i32size} == 4 && $Config{intsize} == 4
-        && $Config{byteorder} eq '12345678' && !${^TAINT};
+    my $error = "Unsupported native Perl ABI";
+
+    # DynaLoader needs dynamic loading support to map the bridge and the
+    # user library, resolve their symbols and install the bridge XSUB.
+    die $error unless $Config{usedl};
+
+    # The bundled images use 64-bit pointers. The bridge copies the
+    # resolved symbol address into an eight-byte C function pointer.
+    die $error unless $Config{ptrsize} == 8;
+
+    # pack('J') uses Perl's UV width to encode that address. The packed
+    # value must occupy exactly the same number of bytes as the pointer.
+    die $error unless $Config{uvsize} == 8;
+
+    # The XSUB reuses its incoming stack mark and arguments for _collect.
+    # We have not verified that handoff on a reference-counted argument
+    # stack. Skip builds that explicitly enable it in the compiler flags.
+    die $error if $Config{ccflags} =~ /-DPERL_RC_STACK\b/;
+
+    # The bridge declares Perl's STRLEN as size_t for sv_2pv_flags and
+    # sv_setpvn. Both the input length and the output length are 64-bit.
+    die $error unless $Config{sizesize} == 8;
+
+    # Perl uses I32 for the flags of call_pv and get_sv, and for the
+    # return value of call_pv before Perl 5.40.
+    die $error unless $Config{i32size} == 4;
+
+    # The bridge uses C int for I32 and unsigned int for the U32 flags
+    # of sv_2pv_flags. Both must be 32-bit.
+    die $error unless $Config{intsize} == 4;
+
+    # All bundled images are little-endian. The bridge copies the packed
+    # UV directly into a function pointer without swapping bytes.
+    die $error unless $Config{byteorder} eq '12345678';
+
+    # Native code can bypass taint checks and the bridge does not
+    # propagate input taint to its result. Exclude both -T and -t.
+    die $error if ${^TAINT};
+
+    # Only these OS and CPU pairs have bundled bridge images. Normalize
+    # uname's architecture names to the keys used in Bridge.pm.
     die "Unsupported native platform" unless $^O eq 'linux' || $^O eq 'darwin';
     my $machine = (POSIX::uname())[4];
     my $arch = $machine eq 'x86_64' ? 'amd64'
