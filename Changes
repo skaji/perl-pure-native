@@ -1,7 +1,4 @@
 Revision history for Perl-Pure-Native
 
 NEXT
-  - Initial experimental release.
-  - Call byte transforms using a bundled bridge on Linux and macOS
-    (amd64 and arm64) and Strawberry Perl on Windows (amd64).
-  - Package C sources or prebuilt libraries with perl-pure-native.
+  - Initial release.
