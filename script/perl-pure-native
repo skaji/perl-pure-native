@@ -35,7 +35,7 @@ or the original C source.
   my $lib = Perl::Pure::Native->load(My::App::Images::images());
   say $lib->function('reverse')->('hello');  # olleh
 
-Pass one C source file to compile for the host only. The compiler defaults
+Pass one C source file to compile in C11 mode for the host only. The compiler defaults
 to C<cc> on Linux and macOS and C<gcc> on Windows. Set C<CC> to another
 compiler executable if needed. For custom flags, multiple source files or
 cross-compilation, build each library separately and use C<--image>.

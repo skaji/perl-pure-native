@@ -51,7 +51,7 @@ for my $path ($tar->list_files) {
 $tar->extract or die "Extract $archive: " . $tar->error;
 chdir $name or die "Missing archive root $name: $!";
 for my $file (qw(Build.PL Changes LICENSE META.json eg/reverse.c eg/reverse.pl
-                 native/bridge.c native/wipe.h script/perl-pure-native
+                 native/bridge.c native/wipe.h native/windows.c native/win-api.h script/perl-pure-native
                  lib/Perl/Pure/Native.pm lib/Perl/Pure/Native/Bridge.pm
                  lib/Perl/Pure/Native/CLI.pm t/images.t)) {
     die "Missing $file in $archive\n" unless -s $file;
@@ -103,7 +103,10 @@ for my $mode (qw(normal static)) {
     mkdir "$prefix/app" or die "Create $prefix/app: $!";
     chdir "$prefix/app" or die "Enter $prefix/app: $!";
     my $cli = "$prefix/bin/perl-pure-native";
-    my @command = $^O eq 'MSWin32' ? ($^X, '-x', "$cli.bat") : ($cli);
+    # Module::Build::Tiny supplies a batch wrapper. Some static installers
+    # on Windows install only the Perl script.
+    my @command = $^O ne 'MSWin32' ? ($cli)
+        : -f "$cli.bat" ? ($^X, '-x', "$cli.bat") : ($^X, $cli);
     run(@command, '--module', 'My::App::Images', "$tmp/$name/eg/reverse.c");
     die "Missing generated module\n" unless -s 'lib/My/App/Images.pm';
     run($^X, '-Ilib', "$tmp/example.pl", $version, $trial);
