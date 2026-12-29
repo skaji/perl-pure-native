@@ -82,11 +82,8 @@ eval { $lib->function("reverse\0x") };
 like $@, qr/Invalid native function/, 'reject truncated names';
 is $invoke->(''), '', 'empty output is distinct from failure';
 is $invoke->("abc\0\xff"), "\xff\0cba", 'binary bytes';
-# Keep the previous images usable until the refresh workflow replaces them.
 is length($invoke->('x' x 16385)), 16385, 'full TLS inner plaintext';
-if ($ENV{PPN_EXPECT_BRIDGE}) {
-    is length($invoke->('x' x 16401)), 16401, 'full TLS record with tag';
-}
+is length($invoke->('x' x 16401)), 16401, 'full TLS record with tag';
 is $invoke->('x' x 16402), undef, 'operation can decline input';
 for my $bad (undef, [], "\x{100}") {
     eval { $invoke->($bad) };
