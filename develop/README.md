@@ -58,3 +58,8 @@ the dynamic linker can cache its pathname. Worker threads skip this
 path. macOS and the Linux fallback use a private file under `/tmp` and
 remove it after loading. Select `file` before the first load if a sandbox
 terminates processes that attempt the memfd syscall.
+
+## ABI experiments
+
+See [the ABI experiments](abi/README.md) for three alternative ways to
+invoke the same C transform and compare the dependencies and overhead.
