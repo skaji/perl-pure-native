@@ -28,7 +28,7 @@
    "provides" : {
       "Perl::Pure::Native" : {
          "file" : "lib/Perl/Pure/Native.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "Perl::Pure::Native::Bridge" : {
          "file" : "lib/Perl/Pure/Native/Bridge.pm"
@@ -58,7 +58,7 @@
          "web" : "https://github.com/skaji/perl-pure-native"
       }
    },
-   "version" : "v0.0.1",
+   "version" : "v0.0.2",
    "x_contributors" : [
       "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
    ],
