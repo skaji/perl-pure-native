@@ -8,48 +8,77 @@ on:
       - '*'
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  PPN_REQUIRE_BRIDGE: '1'
+
 jobs:
   test-linux:
-    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        perl-version:
-          - '5.24'
-          - 'latest'
+        include:
+          - { runner: ubuntu-24.04, perl: '5.24' }
+          - { runner: ubuntu-24.04, perl: 'latest' }
+          - { runner: ubuntu-24.04-arm, perl: 'system' }
+    runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: shogo82148/actions-setup-perl@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          perl-version: ${{ matrix.perl-version }}
-      - name: Install Dependencies
-        run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
-      - run: perl -Ilib eg/reverse.pl hello
+          persist-credentials: false
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
+        if: matrix.perl != 'system'
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: perl -V:version -V:archname
       - run: prove -lr t xt
       - run: perl develop/build-bridge.pl
       - run: perl develop/embed-bridge.pl
       - run: perl -Inative-build/lib -Ilib xt/bridge.t
+        env:
+          PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
+
   test-macos:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
-      - run: /usr/bin/perl -V
-      - name: Install Dependencies
-        run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | sudo -H /usr/bin/perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
-      - run: /usr/bin/perl -Ilib eg/reverse.pl hello
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: /usr/bin/perl -V:version -V:archname
       - run: /usr/bin/prove -lr t xt
       - run: /usr/bin/perl develop/build-bridge.pl
       - run: /usr/bin/perl develop/embed-bridge.pl
       - run: /usr/bin/perl -Inative-build/lib -Ilib xt/bridge.t
+        env:
+          PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
+
   test-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - run: perl -V
-      - name: Install Dependencies
-        run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: perl -V:version -V:archname
       - run: prove -lr t
+      - run: perl develop/build-bridge.pl
+      - run: perl develop/embed-bridge.pl
+      - run: prove -Inative-build/lib -Ilib -r xt
+        env:
+          PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
+        with:
+          distribution: strawberry
+          perl-version: '5.38'
+      - run: perl -V:version -V:archname
+      - run: prove -Inative-build/lib -Ilib -r xt
+        env:
+          PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
 
   package:
     runs-on: ubuntu-latest
@@ -65,6 +94,13 @@ jobs:
       - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
         with:
           perl-version: '5.44'
+      - name: Check bundled bridge inputs
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag || "$GITHUB_HEAD_REF" == update-bridge/* ]]; then
+            perl develop/bridge-inputs.pl --check
+          else
+            perl develop/bridge-inputs.pl --warn
+          fi
       - name: Install build tools
         run: |
           cd "$RUNNER_TEMP"
