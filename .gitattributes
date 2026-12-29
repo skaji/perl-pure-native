@@ -1,8 +1,10 @@
+* text=auto eol=lf
 .gitattributes export-ignore
 .github/ export-ignore
 .gitignore export-ignore
 README.md export-ignore
 author/ export-ignore
+develop/ export-ignore
 example/ export-ignore
 maint/ export-ignore
 xt/ export-ignore

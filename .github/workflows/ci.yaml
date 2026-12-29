@@ -51,43 +51,84 @@ jobs:
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
       - run: prove -lr t
 
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      archive: ${{ steps.package.outputs.archive }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
+        with:
+          perl-version: '5.44'
+      - name: Install build tools
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo cpm https://github.com/skaji/cpm/releases/download/v1.1.7/cpm
+          echo "7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959  cpm" | sha256sum -c -
+          perl cpm install -L "$RUNNER_TEMP/deps" 'Module::Build::Tiny~0.053'
+      - name: Test the release archive
+        id: package
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          mkdir "$RUNNER_TEMP/package"
+          PERL5LIB="$RUNNER_TEMP/deps/lib/perl5" perl develop/rehearse-release.pl --cpm "$RUNNER_TEMP/cpm" \
+            --output-dir "$RUNNER_TEMP/package" "${args[@]}"
+          cd "$RUNNER_TEMP/package"
+          archive=(*.tar.gz)
+          echo "archive=${archive[0]}" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "${archive[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: cpan-archive
+          path: ${{ runner.temp }}/package/${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          compression-level: 0
+
   release:
     needs:
       - test-linux
       - test-macos
       - test-windows
-    if: startsWith(github.ref, 'refs/tags/')
+      - package
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       id-token: write # actions/attest
       attestations: write # actions/attest
       artifact-metadata: write # actions/attest
       contents: write # gh release
+    env:
+      ARCHIVE: ${{ needs.package.outputs.archive }}
     steps:
-      - uses: actions/checkout@v7
-      - name: Prepare variables
-        id: var
-        run: echo dist=$(jq -r .name META.json)-${{ github.ref_name }} >> $GITHUB_OUTPUT
-      - name: Generate archive
-        run: |
-          git -c tar.umask=0002 archive \
-            --format=tar.gz \
-            -9 \
-            --prefix=${{ steps.var.outputs.dist }}/ \
-            --output=${{ steps.var.outputs.dist }}.tar.gz \
-            ${{ github.ref_name }}
-      - uses: actions/attest@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cpan-archive
+      - name: Verify the tested archive
+        env:
+          SHA256: ${{ needs.package.outputs.sha256 }}
+        run: echo "$SHA256  $ARCHIVE" | sha256sum -c -
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         id: attest
         with:
-          subject-path: ${{ steps.var.outputs.dist }}.tar.gz
+          subject-path: ${{ env.ARCHIVE }}
       - name: Create release
-        run: |
-          gh release create --repo ${{ github.repository }} ${{ github.ref_name }} \
-            --notes "Artifact attestation: ${{ steps.attest.outputs.attestation-url }}" \
-            ${{ steps.var.outputs.dist }}.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: skaji/action-pause-upload@v1
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease=${{ endsWith(github.ref_name, '-TRIAL') }} \
+            --notes "Artifact attestation: $ATTESTATION_URL" "$ARCHIVE"
+      - uses: skaji/action-pause-upload@5a97e01abbc706d80964d6ea1e52c43293b4d8a5 # v1.0.0
         with:
-          files: ${{ steps.var.outputs.dist }}.tar.gz
+          files: ${{ env.ARCHIVE }}
           pause-token: ${{ secrets.PAUSE_TOKEN }}
