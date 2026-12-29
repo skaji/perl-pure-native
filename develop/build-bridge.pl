@@ -82,7 +82,8 @@ my @link = $windows ? ('-shared', '-nostdlib', '-Wl,--entry,DllMain,--no-insert-
                    : ('-shared', '-nostdlib', '-Wl,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s');
 
 my $name = 'bridge';
-my $capacity = 16385;
+# A full TLS record includes the inner content type and a 16-byte tag.
+my $capacity = 16384 + 1 + 16;
 my @bridge;
 for my $abi (qw(single single_wide multi multi_wide)) {
     push @bridge, "$dir/$abi.o";

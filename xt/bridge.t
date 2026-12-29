@@ -82,8 +82,12 @@ eval { $lib->function("reverse\0x") };
 like $@, qr/Invalid native function/, 'reject truncated names';
 is $invoke->(''), '', 'empty output is distinct from failure';
 is $invoke->("abc\0\xff"), "\xff\0cba", 'binary bytes';
-is length($invoke->('x' x 16385)), 16385, 'full output buffer';
-is $invoke->('x' x 16386), undef, 'operation can decline input';
+# Keep the previous images usable until the refresh workflow replaces them.
+is length($invoke->('x' x 16385)), 16385, 'full TLS inner plaintext';
+if ($ENV{PPN_EXPECT_BRIDGE}) {
+    is length($invoke->('x' x 16401)), 16401, 'full TLS record with tag';
+}
+is $invoke->('x' x 16402), undef, 'operation can decline input';
 for my $bad (undef, [], "\x{100}") {
     eval { $invoke->($bad) };
     like $@, qr/requires bytes/, 'reject non-bytes during the callback';
@@ -98,7 +102,7 @@ for my $bad (undef, [], "\x{100}") {
         $collect->(@_);
         if (!$depth++) {
             is $identity->('inner'), 'inner', 'nested call to a different binding';
-            is $invoke->('x' x 16386), undef, 'nested failure';
+            is $invoke->('x' x 16402), undef, 'nested failure';
         }
     };
     is $invoke->('outer'), 'retuo', 'nested call restores the outer bytes';

@@ -80,7 +80,7 @@ size_t reverse(const unsigned char *in, size_t len,
                unsigned char *out, size_t capacity);
 ```
 
-Read up to `len` bytes and write at most `capacity` bytes (currently 16,385).
+Read up to `len` bytes and write at most `capacity` bytes (currently 16,401).
 Return the number of bytes written or `SIZE_MAX` for failure (`undef` in
 Perl). Empty output is valid. Both buffers expire on return.
 

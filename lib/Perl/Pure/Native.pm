@@ -279,7 +279,7 @@ Each exported function must follow this C calling convention.
                  unsigned char *out, size_t capacity);
 
 Read at most C<len> bytes and write at most C<capacity> bytes (currently
-16,385). The buffers are valid only during the call. Return the number
+16,401). The buffers are valid only during the call. Return the number
 of output bytes, or C<SIZE_MAX> on failure. The module cannot check a
 function's type or prevent buffer overruns.
 

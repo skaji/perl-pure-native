@@ -32,7 +32,7 @@ fail if the current target is unsupported.
 exported function takes an input pointer and length followed by an
 output pointer and capacity. Return the output length or `SIZE_MAX`
 on failure. Neither pointer may be retained. The output buffer lives
-on the C stack and holds 16,385 bytes. A check after the call cannot
+on the C stack and holds 16,401 bytes. A check after the call cannot
 protect against a write past its end.
 
 ```perl
