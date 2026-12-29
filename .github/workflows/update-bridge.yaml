@@ -1,0 +1,147 @@
+name: Update bridge
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: update-bridge
+
+env:
+  PPN_REQUIRE_BRIDGE: '1'
+  PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy: &platforms
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-amd64, runner: macos-15-intel, cc: cc }
+          - { target: darwin-arm64, runner: macos-15, cc: cc }
+          - { target: linux-amd64, runner: ubuntu-24.04, cc: cc }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, cc: cc }
+          - { target: windows-amd64, runner: windows-latest, cc: gcc }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: perl develop/build-bridge.pl
+      - run: ${{ matrix.cc }} --version > native-build/compiler-${{ matrix.target }}.txt
+      - run: perl develop/embed-bridge.pl ${{ matrix.target }}
+      - run: perl -Inative-build/lib -Ilib xt/bridge.t
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.target }}
+          path: |
+            native-build/bridge-${{ matrix.target }}
+            native-build/compiler-${{ matrix.target }}.txt
+          if-no-files-found: error
+          overwrite: true
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.module.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: native-build
+          merge-multiple: true
+      - name: Check the target set and assemble Bridge.pm
+        id: module
+        shell: bash
+        run: |
+          required=$(perl develop/bridge-inputs.pl --targets)
+          read -ra targets <<< "$required"
+          diff -u <(printf 'bridge-%s\n' "${targets[@]}") <(cd native-build && printf '%s\n' bridge-*)
+          perl develop/embed-bridge.pl "${targets[@]}"
+          perl develop/bridge-inputs.pl --check "$PPN_EXPECT_BRIDGE"
+          digest=$(sha256sum "$PPN_EXPECT_BRIDGE" | cut -d' ' -f1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "Source revision $GITHUB_SHA"
+            echo
+            echo '    SHA-256'
+            echo "    $digest  Bridge.pm"
+            sha256sum native-build/bridge-* | sed 's/^/    /'
+            echo
+            for target in "${targets[@]}"; do
+              printf '    %s  ' "$target"
+              head -n 1 "native-build/compiler-$target.txt"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundled-bridge
+          path: ${{ env.PPN_EXPECT_BRIDGE }}
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    needs: assemble
+    strategy: *platforms
+    runs-on: ${{ matrix.runner }}
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundled-bridge
+          path: native-build/lib/Perl/Pure/Native
+      - run: perl develop/bridge-inputs.pl --check ${{ env.PPN_EXPECT_BRIDGE }} '${{ needs.assemble.outputs.sha256 }}'
+      - run: prove -Inative-build/lib -Ilib -r t xt
+
+  propose:
+    needs: [assemble, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundled-bridge
+          path: native-build/lib/Perl/Pure/Native
+      - name: Propose the verified module
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: ${{ needs.assemble.outputs.sha256 }}
+        shell: bash
+        run: |
+          # Check the downloaded file as data. Only the earlier read-only jobs run it.
+          echo "$EXPECTED_SHA256  $PPN_EXPECT_BRIDGE" | sha256sum --check
+          path=lib/Perl/Pure/Native/Bridge.pm
+          if cmp -s "$PPN_EXPECT_BRIDGE" "$path"; then
+            echo "Bridge.pm is up to date."
+            exit 0
+          fi
+          if [[ $(git ls-remote origin refs/heads/main | cut -f1) != "$GITHUB_SHA" ]]; then
+            echo "::error::main has changed. Dispatch a new run from main."
+            exit 1
+          fi
+          cp "$PPN_EXPECT_BRIDGE" "$path"
+          branch="update-bridge/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          title="Update bundled native bridge images"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$path"
+          git commit -m "$title" -m 'Co-authored-by: Codex <267193182+codex@users.noreply.github.com>'
+          git push origin "HEAD:refs/heads/$branch"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body "Refresh the bundled bridge from $GITHUB_SHA. [This run]($url) tested the same Bridge.pm on all five targets."

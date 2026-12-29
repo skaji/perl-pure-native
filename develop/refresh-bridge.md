@@ -1,0 +1,43 @@
+# Refresh the bundled bridge
+
+Run [Update bridge](../.github/workflows/update-bridge.yaml) from GitHub
+Actions on `main` after merging changes to the native sources, build flags,
+image encoder or target list. A Perl loader change by itself needs no
+refresh. Keep the resulting [Bridge.pm](../lib/Perl/Pure/Native/Bridge.pm)
+in Git so the release archive contains the tested file.
+
+```sh
+gh workflow run update-bridge.yaml --ref main
+```
+
+1. One runner per target builds a bridge and tests it with a separately
+   compiled example. The jobs all check out the commit selected at dispatch.
+2. The assembly job checks for the exact target set, generates one module
+   and uploads it as `bundled-bridge`. Its job summary records the source
+   revision, compiler versions and SHA-256 digests of the module and images.
+3. Every runner downloads that module, verifies its digest and runs the
+   tests with `native-build/lib` first in `@INC`. The bridge test must run
+   and load the downloaded file.
+4. Only the final job can push. It checks that the module is unchanged
+   since assembly and opens a pull request for `Bridge.pm` if it differs
+   from the checked-in copy. The workflow uses no PAUSE credentials.
+
+Review the run summary and confirm that all verification jobs passed
+before merging the pull request. If `main` advanced during the run, start a
+fresh run on the new revision. If GitHub Actions cannot open a pull request,
+the verified module remains available from the run. After checking the
+revision and digest, copy `Bridge.pm` from `bundled-bridge` into
+`lib/Perl/Pure/Native/` on a branch and open a pull request manually.
+
+## Check freshness locally
+
+```sh
+perl develop/bridge-inputs.pl --check
+```
+
+The SHA-256 in the module header covers the selected targets, the C sources
+and headers under `native/`, the build and embedding scripts, and the image
+encoder. The check expects all five targets. A local single-target build
+for debugging will fail it. Source drift is a warning during development
+and blocks a release. The digest detects outdated inputs. It cannot
+establish which toolchain produced the binaries.
