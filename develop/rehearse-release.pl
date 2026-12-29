@@ -53,7 +53,7 @@ chdir $name or die "Missing archive root $name: $!";
 for my $file (qw(Build.PL Changes LICENSE META.json eg/reverse.c eg/reverse.pl eg/embedded.pl
                  native/bridge.c native/wipe.h native/windows.c native/win-api.h script/perl-pure-native
                  lib/Perl/Pure/Native.pm lib/Perl/Pure/Native/Bridge.pm
-                 lib/Perl/Pure/Native/CLI.pm t/images.t)) {
+                 lib/Perl/Pure/Native/CLI.pm t/images.t t/reverse.t t/lib/My/App/Images.pm)) {
     die "Missing $file in $archive\n" unless -s $file;
 }
 for my $dir (qw(.github develop xt)) {
@@ -95,6 +95,7 @@ close $app or die "Close example.pl: $!";
 for my $mode (qw(normal static)) {
     my $prefix = "$tmp/$mode";
     local $ENV{PERL5LIB} = "$prefix/lib/perl5";
+    die "Installed the test fixture in $prefix\n" if -e "$ENV{PERL5LIB}/My/App/Images.pm";
     for my $file (@modules) {
         my $relative = $file =~ s{\Alib/}{}r;
         die "Missing or changed $file in $prefix\n"

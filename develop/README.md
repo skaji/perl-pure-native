@@ -19,12 +19,63 @@ On Windows use `gcc -O3 -std=c11 -shared eg/reverse.c -o reverse.dll` instead
 of the first command. See [Windows AMD64](windows.md) for the DLL lifetime
 and the Strawberry Perl requirements.
 
-The tests under `t/` need no compiler. The bridge test under `xt/`
+The tests under `t/` need no compiler. On supported Perls,
+[`t/reverse.t`](../t/reverse.t) loads the prebuilt [example images](../t/lib/My/App/Images.pm)
+and calls `reverse` through the bundled bridge. Other Perls skip this test
+before loading the images. The bridge test under `xt/`
 builds a temporary library with two symbols and exercises both file
 and embedded loading, including nested calls to different functions.
 The CLI test compiles a source file, repackages the resulting library
 and runs a single-file Perl application. Set `PPN_REQUIRE_BRIDGE=1` to
 fail if the current target is unsupported.
+
+## Refresh the reverse test images
+
+After changing [reverse.c](../eg/reverse.c), rebuild the five libraries
+from the same revision. Run these commands from the repository root.
+
+On macOS, build both bundles with Apple Clang.
+
+```sh
+mkdir -p native-build
+for target in arm64 amd64; do
+  cpu=$target
+  if [ "$target" = amd64 ]; then cpu=x86_64; fi
+  cc -Os -std=c11 -ffreestanding -fno-stack-protector -bundle \
+    -arch "$cpu" -mmacosx-version-min=11.0 eg/reverse.c -o "native-build/reverse-darwin-$target"
+done
+```
+
+On Linux, use the GNU and MinGW-w64 toolchains to build the other three
+libraries without a dependency on a particular C runtime.
+
+```sh
+mkdir -p native-build
+for cpu in aarch64 x86_64; do
+  arch=arm64
+  if [ "$cpu" = x86_64 ]; then arch=amd64; fi
+  "$cpu-linux-gnu-gcc" -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
+    -Wl,-z,defs,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s \
+    eg/reverse.c -o "native-build/reverse-linux-$arch"
+done
+x86_64-w64-mingw32-gcc -Os -std=c11 -ffreestanding -fno-stack-protector -shared -nostdlib \
+  -Wl,--entry,0,--no-insert-timestamp,--disable-auto-image-base,--dynamicbase,--nxcompat,-s \
+  eg/reverse.c -o native-build/reverse-windows-amd64.dll
+```
+
+Collect the five files in `native-build/` and regenerate the example module
+in a single invocation. Keep this fixture under `t/lib` so it stays out of
+the installed library.
+
+```sh
+perl -Ilib script/perl-pure-native --module My::App::Images --output-dir t/lib \
+  --image darwin-amd64=native-build/reverse-darwin-amd64 \
+  --image darwin-arm64=native-build/reverse-darwin-arm64 \
+  --image linux-amd64=native-build/reverse-linux-amd64 \
+  --image linux-arm64=native-build/reverse-linux-arm64 \
+  --image windows-amd64=native-build/reverse-windows-amd64.dll
+prove -lv t/reverse.t
+```
 
 ## Call a library
 
