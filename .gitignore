@@ -5,3 +5,4 @@
 /blib
 /native-build/
 /reverse.so
+/reverse.dll

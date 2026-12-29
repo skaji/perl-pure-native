@@ -54,6 +54,14 @@ sub target () {
     # propagate input taint to its result. Exclude both -T and -t.
     die $error if ${^TAINT};
 
+    # Use the interpreter architecture even when an x64 Perl runs under
+    # emulation. The Windows bridge expects a DLL-backed Strawberry Perl.
+    if ($^O eq 'MSWin32') {
+        die "Unsupported native Perl ABI" unless $Config{archname} =~ /\AMSWin32-x64-multi-thread\b/
+            && $Config{usemultiplicity};
+        return 'windows-amd64';
+    }
+
     # Only these OS and CPU pairs have bundled bridge images. Normalize
     # uname's architecture names to the keys used in Bridge.pm.
     die "Unsupported native platform" unless $^O eq 'linux' || $^O eq 'darwin';
@@ -63,7 +71,7 @@ sub target () {
     return "$^O-$arch";
 }
 
-my sub write_image ($fh, $bytes) {
+sub write_image ($fh, $bytes) {
     binmode $fh, ':raw' or die "Cannot set native image mode: $!";
     my $offset = 0;
     while ($offset < length $bytes) {
@@ -90,6 +98,10 @@ my sub load_memfd ($bytes) {
 }
 
 my sub load_file ($bytes) {
+    if ($^O eq 'MSWin32') {
+        require Perl::Pure::Native::Windows;
+        return Perl::Pure::Native::Windows::load($bytes);
+    }
     require File::Temp;
     # A writable parent without the sticky bit would let another user
     # replace the name before dlopen. Ignore environment overrides.
@@ -180,6 +192,8 @@ sub function ($self, $name) {
     my $pointer = pack('J', find_symbol($self->{handle}, $name));
     my $invoke = $self->{invoke};
     return $self->{handle}{calls}{$name} = sub ($bytes) {
+        # DLL references may already have been released by global destruction.
+        die "Native DLL unavailable during teardown" if $^O eq 'MSWin32' && ${^GLOBAL_PHASE} eq 'DESTRUCT';
         local $binding = $pointer;
         local ($input, $output);
         $invoke->($bytes);

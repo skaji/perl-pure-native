@@ -4,6 +4,7 @@ use experimental qw(lexical_subs signatures);
 
 use Test::More;
 use Config;
+use Cwd qw(abs_path);
 use File::Temp ();
 
 use Perl::Pure::Native;
@@ -13,11 +14,13 @@ use MIME::Base64 qw(encode_base64);
 
 my $bridge = 'Perl::Pure::Native';
 my $target = eval { Perl::Pure::Native::target() };
+die $@ if !$target && $ENV{PPN_REQUIRE_BRIDGE};
 plan skip_all => $@ unless $target;
 
-my $dir = File::Temp->newdir;
-my $library = "$dir/test.so";
-system($ENV{CC} // 'cc', '-O3', '-shared', '-fPIC', 'eg/reverse.c',
+my $windows = $^O eq 'MSWin32';
+my $dir = File::Temp::tempdir(CLEANUP => 1);
+my $library = "$dir/test." . ($windows ? 'dll' : 'so');
+system($ENV{CC} // ($windows ? 'gcc' : 'cc'), '-O3', '-shared', $windows ? () : '-fPIC', 'eg/reverse.c',
     'xt/identity.c', '-o', $library) == 0 or die "Cannot build test library";
 my $bytes = do {
     open my $fh, '<:raw', $library or die "Open $library: $!";
@@ -51,14 +54,21 @@ my ($path, $invoke);
     no warnings 'redefine';
     my $load = \&DynaLoader::dl_load_file;
     local *DynaLoader::dl_load_file = sub {
-        return $load->(@_) unless $_[0] =~ m{\A/tmp/};
+        return $load->(@_) unless $windows || $_[0] =~ m{\A/tmp/};
         $path = $_[0];
-        is((stat $path)[2] & 0777, 0600, 'only the owner can access the image');
+        is((stat $path)[2] & 0777, 0600, 'only the owner can access the image') unless $windows;
         return $load->(@_);
     };
     $invoke = $bridge->load($images, 'file')->function('reverse');
 }
-ok defined($path) && !-e $path, 'temporary image removed immediately';
+if ($windows) {
+    ok defined($path) && -f $path, 'mapped DLL remains available';
+} else {
+    ok defined($path) && !-e $path, 'temporary image removed immediately';
+}
+if (my $expected = $ENV{PPN_EXPECT_BRIDGE}) {
+    is abs_path($INC{'Perl/Pure/Native/Bridge.pm'}), abs_path($expected), 'expected bridge module loaded';
+}
 is $bridge->load($images)->function('reverse'), $invoke, 'reuse installed operation';
 my $lib = $bridge->load($library);
 my $identity = $lib->function('identity');
@@ -108,4 +118,8 @@ SKIP: {
     ok $_->join, 'cloned interpreter and localized buffers' for @workers;
 }
 
+if ($windows) {
+    # The test owns the standalone file. No calls are allowed after this point.
+    ok DynaLoader::dl_unload_file($lib->{handle}{lib}), 'release test DLL';
+}
 done_testing;

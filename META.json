@@ -33,8 +33,17 @@
       "Perl::Pure::Native::Bridge" : {
          "file" : "lib/Perl/Pure/Native/Bridge.pm"
       },
+      "Perl::Pure::Native::CLI" : {
+         "file" : "lib/Perl/Pure/Native/CLI.pm"
+      },
+      "Perl::Pure::Native::Image" : {
+         "file" : "lib/Perl/Pure/Native/Image.pm"
+      },
       "Perl::Pure::Native::Memfd" : {
          "file" : "lib/Perl/Pure/Native/Memfd.pm"
+      },
+      "Perl::Pure::Native::Windows" : {
+         "file" : "lib/Perl/Pure/Native/Windows.pm"
       }
    },
    "release_status" : "stable",
