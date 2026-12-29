@@ -37,3 +37,14 @@ Running it requires only the library, this module and core Perl modules.
 An incompatible library or a buffer overrun can crash Perl.
 See the [development notes](develop/README.md) for compatibility,
 embedded libraries, tests and bridge rebuilds.
+
+## See also
+
+- [FFI::Platypus](https://metacpan.org/pod/FFI::Platypus) and
+  [Affix](https://metacpan.org/pod/Affix) let you specify argument and
+  return types for C functions with other signatures.
+- [P5NCI](https://metacpan.org/pod/P5NCI) is an earlier example of a
+  shared bridge that calls functions by address.
+
+See [related CPAN modules](develop/prior-art.md) for a comparison of
+calling conventions and distribution options.

@@ -108,3 +108,8 @@ invoke the same C transform and compare the dependencies and overhead.
 
 The [Windows design notes](windows.md) outline a proposed bridge DLL
 for Strawberry Perl on AMD64 and the compatibility checks still needed.
+
+## Related work
+
+See [related CPAN modules](prior-art.md) for earlier Perl interfaces to C
+and tools for distributing native libraries.
