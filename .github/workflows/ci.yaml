@@ -89,11 +89,17 @@ jobs:
         env:
           PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
 
+  test-guest:
+    uses: ./.github/workflows/guest.yaml
+    with:
+      phase: ci
+
   release:
     needs:
       - test-linux
       - test-macos
       - test-windows
+      - test-guest
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

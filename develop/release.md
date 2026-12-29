@@ -35,8 +35,8 @@ before confirming. This commits the release, creates the tag and pushes
 `main` with the tag. For a trial use `TRIAL=1 perl-dist release`.
 A trial also uploads to PAUSE.
 
-On a tag push, [CI](../.github/workflows/ci.yaml) runs the Linux, macOS
-and Windows tests. Once they pass, the release job checks the tag against
+On a tag push, [CI](../.github/workflows/ci.yaml) runs the tests on each
+supported platform. Once they pass, the release job checks the tag against
 `META.json` and runs `git archive` on the tagged commit. It attests the
 tarball, attaches it to the GitHub release and uploads the same file to PAUSE.
 If publication fails, check GitHub Releases and PAUSE before retrying to

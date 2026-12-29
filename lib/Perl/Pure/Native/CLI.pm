@@ -14,7 +14,8 @@ Usage: perl-pure-native --module NAME [--output-dir DIR] FILE.c
 
 Compile one C source for this host, or package prebuilt shared libraries.
 The output directory defaults to lib. Supported targets are darwin-amd64,
-darwin-arm64, linux-amd64, linux-arm64 and windows-amd64.
+darwin-arm64, freebsd-amd64, freebsd-arm64, linux-amd64, linux-arm,
+linux-arm64, linux-i686 and windows-amd64. Use linux-arm for ARMv7 hard-float.
 USAGE
 
 my sub compile ($source) {

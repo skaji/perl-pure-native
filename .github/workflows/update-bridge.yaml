@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 
-concurrency: update-bridge
+concurrency: update-bridge-${{ github.ref }}
 
 env:
   PPN_REQUIRE_BRIDGE: '1'
@@ -14,7 +14,6 @@ env:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     strategy: &platforms
       fail-fast: false
       matrix:
@@ -44,8 +43,13 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  build-guest:
+    uses: ./.github/workflows/guest.yaml
+    with:
+      phase: build
+
   assemble:
-    needs: build
+    needs: [build, build-guest]
     runs-on: ubuntu-24.04
     outputs:
       sha256: ${{ steps.module.outputs.sha256 }}
@@ -105,8 +109,16 @@ jobs:
       - run: perl develop/bridge-inputs.pl --check ${{ env.PPN_EXPECT_BRIDGE }} '${{ needs.assemble.outputs.sha256 }}'
       - run: prove -Inative-build/lib -Ilib -r t xt
 
+  verify-guest:
+    needs: assemble
+    uses: ./.github/workflows/guest.yaml
+    with:
+      phase: verify
+      sha256: ${{ needs.assemble.outputs.sha256 }}
+
   propose:
-    needs: [assemble, verify]
+    if: github.ref == 'refs/heads/main'
+    needs: [assemble, verify, verify-guest]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -144,4 +156,4 @@ jobs:
           git push origin "HEAD:refs/heads/$branch"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh pr create --base main --head "$branch" --title "$title" \
-            --body "Refresh the bundled bridge from $GITHUB_SHA. [This run]($url) tested the same Bridge.pm on all five targets."
+            --body "Refresh the bundled bridge from $GITHUB_SHA. [This run]($url) tested the same Bridge.pm on all targets."

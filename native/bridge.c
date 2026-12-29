@@ -18,7 +18,7 @@ typedef int Count;
 #endif
 
 typedef size_t (*Transform)(const unsigned char *, size_t, unsigned char *, size_t);
-_Static_assert(sizeof(Transform) == 8, "Expected a 64-bit function pointer");
+_Static_assert(sizeof(Transform) == sizeof(size_t), "Unexpected function pointer size");
 
 typedef struct sv SV;
 typedef struct cv CV;

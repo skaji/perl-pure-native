@@ -4,9 +4,15 @@ Call a C function from Perl with one byte string in and one byte string out.
 Write ordinary C using standard headers. You can ship the compiled code in
 a Perl module so your users need no compiler or separate copy of your library.
 
-Perl::Pure::Native includes a prebuilt bridge for Linux and macOS on amd64
-and arm64, and for Strawberry Perl on Windows amd64. It requires Perl 5.24
-or later and core modules.
+Perl::Pure::Native requires Perl 5.24 or later and core modules. It includes
+prebuilt bridges for the following platforms.
+
+| Platform | Architectures |
+| --- | --- |
+| FreeBSD | amd64, arm64 |
+| Linux | amd64, arm64, i686, ARMv7 hard-float |
+| macOS | amd64, arm64 |
+| Windows (Strawberry Perl) | amd64 |
 
 ## Package a C function
 
@@ -55,8 +61,8 @@ your code links against must also be available. See the
 
 ## Load a library directly
 
-For local development, you can also load a file. From a Linux or macOS
-checkout, run the example with these commands.
+For local development, you can also load a file. On FreeBSD, Linux or
+macOS, run the example from the repository root.
 
 ```sh
 cc -O3 -shared -fPIC eg/reverse.c -o reverse.so

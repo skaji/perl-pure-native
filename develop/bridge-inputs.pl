@@ -5,7 +5,7 @@ use experimental qw(lexical_subs signatures);
 
 use Digest::SHA qw(sha256_hex);
 
-sub targets () { qw(darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 windows-amd64) }
+sub targets () { qw(darwin-amd64 darwin-arm64 freebsd-amd64 freebsd-arm64 linux-amd64 linux-arm linux-arm64 linux-i686 windows-amd64) }
 
 my sub read_file ($path) {
     open my $fh, '<:raw', $path or die "Open $path: $!\n";

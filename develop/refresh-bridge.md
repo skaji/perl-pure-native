@@ -10,8 +10,14 @@ in Git so the release archive contains the tested file.
 gh workflow run update-bridge.yaml --ref main
 ```
 
-1. One runner per target builds a bridge and tests it with a separately
-   compiled example. The jobs all check out the commit selected at dispatch.
+For a dry run, dispatch the workflow on a development branch. It builds
+and verifies the bundle but skips the job that opens a pull request.
+
+1. Each build job checks out the commit selected at dispatch, builds a
+   bridge and tests it with a separately compiled example. The
+   [guest workflow](../.github/workflows/guest.yaml) runs the FreeBSD
+   builds in virtual machines and the 32-bit Linux builds in Debian
+   containers on Ubuntu runners.
 2. The assembly job checks for the exact target set, generates one module
    and uploads it as `bundled-bridge`. Its job summary records the source
    revision, compiler versions and SHA-256 digests of the module and images.
@@ -40,7 +46,7 @@ perl develop/bridge-inputs.pl --check
 
 The SHA-256 in the module header covers the selected targets, the C sources
 and headers under `native/`, the build and embedding scripts, and the image
-encoder. The check expects all five targets. A local single-target build
+encoder. The check expects the full target set. A local single-target build
 for debugging will fail it. Source drift is a warning during development
 and blocks a release. The digest detects outdated inputs. It cannot
 establish which toolchain produced the binaries.

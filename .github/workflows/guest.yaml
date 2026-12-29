@@ -1,0 +1,66 @@
+name: Guest platforms
+
+on:
+  workflow_call:
+    inputs:
+      phase:
+        type: string
+        required: true
+      sha256:
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [freebsd-amd64, freebsd-arm64, linux-i686, linux-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.phase == 'verify'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundled-bridge
+          path: native-build/lib/Perl/Pure/Native
+      - if: inputs.phase == 'verify'
+        env:
+          SHA256: ${{ inputs.sha256 }}
+        run: perl develop/bridge-inputs.pl --check native-build/lib/Perl/Pure/Native/Bridge.pm "$SHA256"
+      - if: startsWith(matrix.target, 'freebsd-')
+        uses: vmactions/freebsd-vm@6039daf7922cbb2e6f15e364505b13e777a06c45
+        with:
+          release: '14.5'
+          arch: ${{ matrix.target == 'freebsd-arm64' && 'aarch64' || 'x86_64' }}
+          cache-after-prepare: true
+          prepare: pkg install -y perl5 binutils
+          run: sh develop/guest.sh ${{ matrix.target }} ${{ inputs.phase }}
+      - if: matrix.target == 'linux-arm'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
+        with:
+          platforms: arm
+      - if: startsWith(matrix.target, 'linux-')
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.target == 'linux-arm' && 'linux/arm/v7' || 'linux/386' }}
+          TARGET: ${{ matrix.target }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          docker run --rm --platform "$PLATFORM" -v "$PWD:/work" -w /work debian:bookworm-slim \
+            sh -ec 'apt-get update -qq
+                    apt-get install -y --no-install-recommends perl gcc libc6-dev binutils
+                    sh develop/guest.sh "$@"' sh "$TARGET" "$PHASE"
+      - if: inputs.phase == 'build'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.target }}
+          path: |
+            native-build/bridge-${{ matrix.target }}
+            native-build/compiler-${{ matrix.target }}.txt
+          if-no-files-found: error
+          overwrite: true

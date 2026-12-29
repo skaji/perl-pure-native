@@ -21,13 +21,13 @@ sub target () {
     # user library, resolve their symbols and install the bridge XSUB.
     die "$error: usedl is disabled" unless $Config{usedl};
 
-    # The bundled images use 64-bit pointers. The bridge copies the
-    # resolved symbol address into an eight-byte C function pointer.
-    die "$error: ptrsize != 8" unless $Config{ptrsize} == 8;
-
-    # pack('J') uses Perl's UV width to encode that address. The packed
-    # value must occupy exactly the same number of bytes as the pointer.
-    die "$error: uvsize != 8" unless $Config{uvsize} == 8;
+    # Only Linux has 32-bit bridges. A Perl built with -Duse64bitint
+    # can have 64-bit UVs even when pointers occupy four bytes.
+    my $ptrsize = $Config{ptrsize};
+    die "$error: unsupported ptrsize $ptrsize"
+        unless $ptrsize == 8 || ($^O eq 'linux' && $ptrsize == 4);
+    die "$error: unsupported uvsize $Config{uvsize}"
+        unless $Config{uvsize} == 8 || ($ptrsize == 4 && $Config{uvsize} == 4);
 
     # The XSUB reuses its incoming stack mark and arguments for _collect.
     # We have not verified that handoff on a reference-counted argument
@@ -35,8 +35,8 @@ sub target () {
     die "$error: -DPERL_RC_STACK is enabled" if $Config{ccflags} =~ /-DPERL_RC_STACK\b/;
 
     # The bridge declares Perl's STRLEN as size_t for sv_2pv_flags and
-    # sv_setpvn. Both the input length and the output length are 64-bit.
-    die "$error: sizesize != 8" unless $Config{sizesize} == 8;
+    # sv_setpvn. All supported targets have pointer-sized lengths.
+    die "$error: sizesize != ptrsize" unless $Config{sizesize} == $ptrsize;
 
     # Perl uses I32 for the flags of call_pv and get_sv, and for the
     # return value of call_pv before Perl 5.40.
@@ -47,8 +47,9 @@ sub target () {
     die "$error: intsize != 4" unless $Config{intsize} == 4;
 
     # All bundled images are little-endian. The bridge copies the packed
-    # UV directly into a function pointer without swapping bytes.
-    die "$error: byteorder != 12345678" unless $Config{byteorder} eq '12345678';
+    # address directly into a function pointer without swapping bytes.
+    my $order = $Config{uvsize} == 8 ? '12345678' : '1234';
+    die "$error: byteorder != $order" unless $Config{byteorder} eq $order;
 
     # Native code can bypass taint checks and the bridge does not
     # propagate input taint to its result. Exclude both -T and -t.
@@ -63,11 +64,19 @@ sub target () {
         return 'windows-amd64';
     }
 
+    # A 32-bit Perl can run on a 64-bit kernel. Do not use uname to
+    # select its bridge or assume that every ARM Perl uses hard float.
+    if ($ptrsize == 4) {
+        return 'linux-i686' if $Config{archname} =~ /\Ai686-linux\b/;
+        return 'linux-arm' if $Config{archname} =~ /\Aarm(?:v[78]l)?-linux-(?:gnu|musl)eabihf\b/;
+        die "Unsupported native CPU: $Config{archname}";
+    }
+
     # Only these OS and CPU pairs have bundled bridge images. Normalize
     # uname's architecture names to the keys used in Bridge.pm.
-    die "Unsupported native platform: $^O" unless $^O eq 'linux' || $^O eq 'darwin';
+    die "Unsupported native platform: $^O" unless $^O eq 'linux' || $^O eq 'darwin' || $^O eq 'freebsd';
     my $machine = (POSIX::uname())[4] // 'unknown';
-    my $arch = $machine eq 'x86_64' ? 'amd64'
+    my $arch = $machine =~ /\A(?:x86_64|amd64)\z/ ? 'amd64'
              : $machine =~ /\A(?:arm64|aarch64)\z/ ? 'arm64' : die "Unsupported native CPU: $machine";
     return "$^O-$arch";
 }
@@ -191,7 +200,8 @@ sub function ($self, $name) {
     die "Invalid native function" unless defined($name) && !ref($name)
         && $name =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
     return $self->{handle}{calls}{$name} if $self->{handle}{calls}{$name};
-    my $pointer = pack('J', find_symbol($self->{handle}, $name));
+    # J follows UV width. L always packs four bytes in native order.
+    my $pointer = pack($Config{ptrsize} == 4 ? 'L' : 'J', find_symbol($self->{handle}, $name));
     my $invoke = $self->{invoke};
     return $self->{handle}{calls}{$name} = sub ($bytes) {
         # DLL references may already have been released by global destruction.
@@ -257,8 +267,10 @@ names such as C<darwin-arm64> to array references containing a SHA-256
 hex digest and the Base64-encoded zlib-compressed library. The digest
 checks for packaging errors. It cannot establish trust.
 
-The default C<auto> loader tries a Linux memfd for embedded images,
-including the bridge, and falls back to a temporary file. Use C<file>
+On Linux amd64 and arm64, the default C<auto> loader tries a memfd for
+embedded images, including the bridge, and falls back to a temporary file.
+FreeBSD, macOS and 32-bit Linux use temporary files under C</tmp>, which
+must allow executable mappings. Use C<file>
 to skip the memfd attempt before the first load. Paths are opened
 directly and relative paths are resolved from the working directory.
 The loader caches libraries by absolute path or image digest. Loading
@@ -290,8 +302,10 @@ the capacity yields C<undef>. Invalid arguments raise an exception.
 
 =head1 PLATFORMS
 
-The bundled images support Linux and macOS on amd64 and arm64, and
-64-bit Strawberry Perl on Windows amd64. The loader checks dynamic
+The bundled images support FreeBSD, Linux and macOS on amd64 and arm64,
+32-bit Linux on i686 and ARMv7 hard-float (armhf), and 64-bit Strawberry
+Perl on Windows amd64. On 32-bit Linux the loader checks C<Config>
+for an i686 or hard-float ARM Perl. The loader checks dynamic
 loading support, byte order and integer and pointer widths. Taint mode
 and builds advertising C<-DPERL_RC_STACK> are unsupported. The Windows
 bridge expects a Perl executable that imports C<RunPerl> from a Perl

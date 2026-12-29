@@ -33,8 +33,13 @@ my sub write_file ($path, $bytes) {
 }
 
 # Only the headers are needed. No compiler or native code runs in this test.
-my sub elf ($cpu, $segment) {
-    return pack 'a16 vv x12 V x18 vv x6 V x52', "\x7fELF\x02\x01\x01", 3, $cpu, 64, 56, 1, $segment;
+my sub elf ($cpu, $segment, $abi = 0) {
+    return pack 'a16 vv x12 V x18 vv x6 V x52', "\x7fELF\x02\x01\x01" . chr($abi),
+        3, $cpu, 64, 56, 1, $segment;
+}
+my sub elf32 ($cpu, $segment, $flags = 0) {
+    return pack 'a16 vv x8 V x4 V x2 vv x6 V x28', "\x7fELF\x01\x01\x01",
+        3, $cpu, 52, $flags, 32, 1, $segment;
 }
 my sub macho ($cpu, $type) {
     return pack 'V10', 0xfeedfacf, $cpu, 0, $type, 1, 8, 0, 0, 1, 8;
@@ -46,7 +51,11 @@ my sub pe ($cpu, $flags) {
 my %libraries = (
     'darwin-amd64'  => macho(0x01000007, 8),
     'darwin-arm64'  => macho(0x0100000c, 6),
+    'freebsd-amd64' => elf(62, 1, 9),
+    'freebsd-arm64' => elf(183, 1, 9),
     'linux-amd64'   => elf(62, 1),
+    'linux-i686'    => elf32(3, 1),
+    'linux-arm'     => elf32(40, 1, 0x05000400),
     'linux-arm64'   => elf(183, 1),
     'windows-amd64' => pe(0x8664, 0x2022),
 );
@@ -91,6 +100,14 @@ for my $case (
 }
 
 for my $case (
+    ['freebsd-arm64', elf(62, 1, 9)],
+    ['freebsd-amd64', elf(62, 1, 3)],
+    ['linux-amd64', elf(62, 1, 9)],
+    ['linux-i686', elf(3, 1)],
+    ['linux-i686', elf32(3, 3)],
+    ['linux-i686', substr(elf32(3, 1), 0, -1)],
+    ['linux-arm', elf32(40, 1, 0x05000200)],
+    ['linux-arm', elf32(3, 1)],
     ['linux-arm64', elf(62, 1)],
     ['linux-amd64', elf(62, 3)],
     ['darwin-amd64', macho(0x0100000c, 6)],

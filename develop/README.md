@@ -31,7 +31,7 @@ fail if the current target is unsupported.
 
 ## Refresh the reverse test images
 
-After changing [reverse.c](../eg/reverse.c), rebuild the five libraries
+After changing [reverse.c](../eg/reverse.c), rebuild all target libraries
 from the same revision. Run these commands from the repository root.
 
 On macOS, build both bundles with Apple Clang.
@@ -46,15 +46,29 @@ for target in arm64 amd64; do
 done
 ```
 
-On Linux, use the GNU and MinGW-w64 toolchains to build the other three
-libraries without a dependency on a particular C runtime.
+On each FreeBSD architecture, build the native library with Clang.
 
 ```sh
 mkdir -p native-build
-for cpu in aarch64 x86_64; do
-  arch=arm64
-  if [ "$cpu" = x86_64 ]; then arch=amd64; fi
-  "$cpu-linux-gnu-gcc" -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
+target=$(perl -Ilib -MPerl::Pure::Native -e 'print Perl::Pure::Native::target()')
+cc -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
+  -Wl,-z,defs,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s \
+  eg/reverse.c -o "native-build/reverse-$target"
+```
+
+On Linux, use the GNU and MinGW-w64 toolchains to build the Linux and
+Windows libraries without a dependency on a particular C runtime.
+
+```sh
+mkdir -p native-build
+for arch in amd64 arm arm64 i686; do
+  case "$arch" in
+    amd64) cc=x86_64-linux-gnu-gcc ;;
+    arm)   cc=arm-linux-gnueabihf-gcc ;;
+    arm64) cc=aarch64-linux-gnu-gcc ;;
+    i686)  cc=i686-linux-gnu-gcc ;;
+  esac
+  "$cc" -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
     -Wl,-z,defs,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s \
     eg/reverse.c -o "native-build/reverse-linux-$arch"
 done
@@ -63,7 +77,7 @@ x86_64-w64-mingw32-gcc -Os -std=c11 -ffreestanding -fno-stack-protector -shared 
   eg/reverse.c -o native-build/reverse-windows-amd64.dll
 ```
 
-Collect the five files in `native-build/` and regenerate the example module
+Collect all files in `native-build/` and regenerate the example module
 in a single invocation. Keep this fixture under `t/lib` so it stays out of
 the installed library.
 
@@ -71,8 +85,12 @@ the installed library.
 perl -Ilib script/perl-pure-native --module My::App::Images --output-dir t/lib \
   --image darwin-amd64=native-build/reverse-darwin-amd64 \
   --image darwin-arm64=native-build/reverse-darwin-arm64 \
+  --image freebsd-amd64=native-build/reverse-freebsd-amd64 \
+  --image freebsd-arm64=native-build/reverse-freebsd-arm64 \
   --image linux-amd64=native-build/reverse-linux-amd64 \
+  --image linux-arm=native-build/reverse-linux-arm \
   --image linux-arm64=native-build/reverse-linux-arm64 \
+  --image linux-i686=native-build/reverse-linux-i686 \
   --image windows-amd64=native-build/reverse-windows-amd64.dll
 prove -lv t/reverse.t
 ```
@@ -140,8 +158,9 @@ shared libraries required by the application code.
 ## Debug a bridge build locally
 
 Use [Update bridge](refresh-bridge.md) for distribution. To debug a single
-target, use a C11 compiler and binutils on Linux, Xcode command line tools
-on macOS or Strawberry Perl's GCC and binutils on Windows.
+target, use a C11 compiler and GNU binutils on FreeBSD or Linux, Xcode
+command line tools on macOS or Strawberry Perl's GCC and binutils on
+Windows. On FreeBSD, install Perl and binutils with `pkg install perl5 binutils`.
 
 ```sh
 perl develop/build-bridge.pl
@@ -152,9 +171,11 @@ perl -Inative-build/lib -Ilib xt/bridge.t
 The build checks the exported entry points and imported symbols. On
 Unix the only Perl imports are `Perl_call_pv`, `Perl_get_sv`,
 `Perl_sv_2pv_flags` and `Perl_sv_setpvn`. Windows resolves those names
-at runtime. The build script accepts an optional architecture (`amd64`
-or `arm64`) on Unix. Linux cross-builds require the matching GNU cross
-compiler and binutils. Leave local images under `native-build/`.
+at runtime. The build script accepts an optional architecture on macOS
+(`amd64`, `arm64`) and Linux (`amd64`, `arm`, `arm64`, `i686`). Linux
+cross-builds require the matching GNU cross compiler and binutils. Pass
+the full target name to `develop/embed-bridge.pl` after a cross-build and
+test the result on that target. Leave local images under `native-build/`.
 
 ## Calling convention
 
@@ -167,7 +188,9 @@ Taint mode and builds advertising `-DPERL_RC_STACK` are excluded.
 
 The binding assumes that `DynaLoader::dl_find_symbol` returns the numeric
 address of the function on these platforms. Perl packs this address once
-per symbol. Three dynamically localized variables hold the binding, input
+per symbol using the pointer width. On 32-bit Linux, a Perl built with
+64-bit integers still needs a four-byte function pointer.
+Three dynamically localized variables hold the binding, input
 and output so nested calls restore all three. The XSUB reuses the caller's
 stack mark to invoke `_collect`, then copies the address into a function
 pointer and calls it with the validated input. No interpreter structures
@@ -176,11 +199,13 @@ with a new Perl release. A crash cannot be caught with `eval`.
 
 ## Loading embedded libraries
 
-Linux first tries a sealed memfd and keeps its descriptor open because
-the dynamic linker can cache its pathname. Worker threads skip this
-path. macOS and the Linux fallback use a private file under `/tmp` and
-remove it after loading. Select `file` before the first load if a sandbox
-terminates processes that attempt the memfd syscall.
+On Linux amd64 and arm64 the loader first tries a sealed memfd and keeps
+its descriptor open because the dynamic linker can cache its pathname.
+Worker threads skip this path. FreeBSD, macOS, 32-bit Linux and the Linux
+fallback use a private file under `/tmp` and remove it after loading.
+This requires a filesystem that permits executable mappings. Select
+`file` before the first load if a sandbox terminates processes that
+attempt the memfd syscall.
 
 See [the ABI experiments](abi/README.md) for three alternative ways to
 invoke the same C transform and compare the dependencies and overhead.

@@ -20,14 +20,24 @@ sub check_module ($module) {
 
 # Inspect headers without loading the library. These checks catch packaging
 # mistakes. Only use trusted binaries with the expected calling convention.
-my sub elf ($bytes, $arch) {
-    my $cpu = $arch eq 'amd64' ? 62 : 183;
-    return unless length($bytes) >= 64
-        && substr($bytes, 0, 7) eq "\x7fELF\x02\x01\x01"
-        && substr($bytes, 16, 4) eq pack('vv', 3, $cpu);
-    my ($offset, $high) = unpack 'x32 V2', $bytes;
-    my ($size, $count) = unpack 'x54 v2', $bytes;
-    return unless !$high && $offset >= 64 && $size == 56 && $count
+my sub elf ($bytes, $os, $arch) {
+    my %machine = (amd64 => 62, arm64 => 183, i686 => 3, arm => 40);
+    my $small = $arch eq 'i686' || $arch eq 'arm';
+    my ($class, $header, $entry) = $small ? (1, 52, 32) : (2, 64, 56);
+    return unless length($bytes) >= $header
+        && substr($bytes, 0, 7) eq "\x7fELF" . chr($class) . "\x01\x01"
+        && substr($bytes, 16, 4) eq pack('vv', 3, $machine{$arch});
+    # Some linkers use the generic System V ABI for both platforms.
+    my $abi = ord substr($bytes, 7, 1);
+    return if $abi && $abi != ($os eq 'freebsd' ? 9 : 3);
+    if ($arch eq 'arm') {
+        # EABI version 5, hard-float calling convention.
+        my $flags = unpack 'x36 V', $bytes;
+        return unless ($flags & 0xff000600) == 0x05000400;
+    }
+    my ($offset, $high) = $small ? (unpack('x28 V', $bytes), 0) : unpack('x32 V2', $bytes);
+    my ($size, $count) = unpack($small ? 'x42 v2' : 'x54 v2', $bytes);
+    return unless !$high && $offset >= $header && $size == $entry && $count
         && $offset + $size * $count <= length($bytes);
     # Position-independent executables also use ET_DYN. Exclude a PT_INTERP.
     for my $i (0 .. $count - 1) {
@@ -57,15 +67,15 @@ my sub pe ($bytes) {
 
 sub read_image ($target, $path) {
     die "Unknown image target '$target'\n"
-        unless $target =~ /\A(?:(?:linux|darwin)-(?:amd64|arm64)|windows-amd64)\z/;
+        unless $target =~ /\A(?:(?:linux|darwin|freebsd)-(?:amd64|arm64)|linux-(?:i686|arm)|windows-amd64)\z/;
     die "No library at $path\n" unless -f $path;
     open my $fh, '<:raw', $path or die "Open $path: $!\n";
     local $/;
     my $bytes = <$fh> // die "Read $path: $!\n";
     close $fh or die "Close $path: $!\n";
     my ($os, $arch) = split /-/, $target;
-    if ($os eq 'linux') {
-        die "Expected an ELF64 shared object for $target in $path\n" unless elf($bytes, $arch);
+    if ($os eq 'linux' || $os eq 'freebsd') {
+        die "Expected an ELF shared object for $target in $path\n" unless elf($bytes, $os, $arch);
     } elsif ($os eq 'darwin') {
         die "Expected a Mach-O dylib or bundle for $target in $path\n" unless macho($bytes, $arch);
     } else {

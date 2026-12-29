@@ -4,20 +4,33 @@ use experimental qw(lexical_subs signatures);
 
 use File::Path qw(make_path);
 use File::Temp;
+use Config;
 use POSIX ();
 
 # Build one target at a time. No Perl headers, libperl or application code.
 my $windows = $^O eq 'MSWin32';
 my $darwin = $^O eq 'darwin';
-die "Expected Linux, macOS or Windows\n" unless $windows || $darwin || $^O eq 'linux';
+my $linux = $^O eq 'linux';
+my $freebsd = $^O eq 'freebsd';
+die "Expected Linux, FreeBSD, macOS or Windows\n" unless $windows || $darwin || $linux || $freebsd;
+# uname reports the host kernel even in a 32-bit Linux container.
 my $machine = $windows ? 'x86_64' : (POSIX::uname())[4];
-my $host = $machine eq 'x86_64' ? 'amd64'
+my $host = $linux && $Config{ptrsize} == 4 ? (
+                $Config{archname} =~ /\Ai686-linux\b/ ? 'i686'
+              : $Config{archname} =~ /\Aarm(?:v[78]l)?-linux-(?:gnu|musl)eabihf\b/ ? 'arm'
+              : die "Unknown 32-bit host CPU\n")
+         : $machine =~ /\A(?:x86_64|amd64)\z/ ? 'amd64'
          : $machine =~ /\A(?:aarch64|arm64)\z/ ? 'arm64' : die "Unknown host CPU\n";
 my $arch = shift // $host;
-die "Usage: $0 [amd64|arm64]\n" unless !@ARGV && $arch =~ /\A(?:amd64|arm64)\z/;
-die "Expected Windows AMD64\n" if $windows && $arch ne 'amd64';
-my $cpu = $arch eq 'amd64' ? 'x86_64' : $darwin ? 'arm64' : 'aarch64';
-my $prefix = !$darwin && $arch ne $host ? "$cpu-linux-gnu-" : '';
+my %triples = (
+    amd64 => 'x86_64-linux-gnu', arm64 => 'aarch64-linux-gnu',
+    i686 => 'i686-linux-gnu', arm => 'arm-linux-gnueabihf',
+);
+die "Usage: $0 [amd64|arm64|i686|arm]\n" unless !@ARGV && exists $triples{$arch};
+die "Unsupported cross-build for $^O: $arch\n"
+    unless $linux || $host eq $arch || ($darwin && $arch =~ /\A(?:amd64|arm64)\z/);
+my $cpu = $arch eq 'amd64' ? 'x86_64' : 'arm64';
+my $prefix = $linux && $arch ne $host ? "$triples{$arch}-" : '';
 my $cc = $ENV{CC} // ($windows || $prefix ? $prefix . 'gcc' : 'cc');
 my $dir = File::Temp->newdir;
 my $target = $windows ? 'windows-amd64' : "$^O-$arch";
@@ -62,11 +75,13 @@ my sub inspect ($path) {
         $imports =~ s/^dyld_stub_binder\n//mg;
         $imports =~ s/^_//mg;
     } else {
-        my $exports = capture($prefix . 'nm', '-D', '--defined-only', '-j', $path);
+        # Use GNU binutils from the FreeBSD port instead of the base tools.
+        my $tools = $freebsd ? '/usr/local/bin/' : $prefix;
+        my $exports = capture($tools . 'nm', '-D', '--defined-only', '-j', $path);
         check_exports(split ' ', $exports);
-        my $dynamic = capture($prefix . 'readelf', '-dW', $path);
+        my $dynamic = capture($tools . 'readelf', '-dW', $path);
         die "Unexpected dependency: $dynamic" if $dynamic =~ /NEEDED|VERNEED|TEXTREL/;
-        $imports = capture($prefix . 'nm', '-D', '-uj', $path);
+        $imports = capture($tools . 'nm', '-D', '-uj', $path);
     }
     my $expected = 'Perl_call_pv Perl_get_sv Perl_sv_2pv_flags Perl_sv_setpvn';
     die "Unexpected imports: $imports" unless join(' ', sort split ' ', $imports) eq $expected;
@@ -75,6 +90,8 @@ my sub inspect ($path) {
 
 my @platform = $darwin ? ('-arch', $cpu, '-mmacosx-version-min=11.0') : ();
 push @platform, '-march=x86-64' if $arch eq 'amd64';
+push @platform, '-march=i686' if $arch eq 'i686';
+push @platform, qw(-march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard) if $arch eq 'arm';
 my @flags = (@platform, qw(-O3 -std=c11 -fPIC -ffreestanding -fno-builtin
     -fvisibility=hidden -fno-stack-protector -Wall -Wextra), $darwin ? '-fno-stack-check' : ());
 my @link = $windows ? ('-shared', '-nostdlib', '-Wl,--entry,DllMain,--no-insert-timestamp,-s')

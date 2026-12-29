@@ -36,8 +36,8 @@ or the original C source.
   say $lib->function('reverse')->('hello');  # olleh
 
 Pass one C source file to compile in C11 mode for the host only.
-The compiler defaults to C<cc> on Linux and macOS and C<gcc> on
-Windows. Set C<CC> to another compiler executable if needed. For custom
+The compiler defaults to C<cc> on FreeBSD, Linux and macOS and C<gcc>
+on Windows. Set C<CC> to another compiler executable if needed. For custom
 flags, multiple source files or cross-compilation, build each library
 separately and use C<--image>.
 
@@ -71,11 +71,17 @@ This option cannot be combined with a C source file.
 
   darwin-amd64   Mach-O dylib or bundle (x86_64)
   darwin-arm64   Mach-O dylib or bundle (arm64)
-  linux-amd64    ELF shared object (x86_64)
-  linux-arm64    ELF shared object (aarch64)
+  freebsd-amd64  ELF64 shared object (x86_64)
+  freebsd-arm64  ELF64 shared object (aarch64)
+  linux-amd64    ELF64 shared object (x86_64)
+  linux-arm      ELF32 shared object (ARMv7 hard-float)
+  linux-arm64    ELF64 shared object (aarch64)
+  linux-i686     ELF32 shared object (i686)
   windows-amd64  PE32+ DLL (x86_64)
 
 Supply a single architecture per file. A filename extension is optional.
+Match the library to the Perl process. For example, a 32-bit i686 Perl
+on a 64-bit Linux host needs a C<linux-i686> image.
 
 =item B<--help>, B<-h>
 
