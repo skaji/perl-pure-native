@@ -22,8 +22,11 @@ gh workflow run update-bridge.yaml --ref main
    since assembly and opens a pull request for `Bridge.pm` if it differs
    from the checked-in copy. The workflow uses no PAUSE credentials.
 
-Review the run summary and confirm that all verification jobs passed
-before merging the pull request. If `main` advanced during the run, start a
+GitHub may require approval to run CI on a pull request created by
+`github-actions[bot]`. Check that the only changed file is
+`lib/Perl/Pure/Native/Bridge.pm`, compare its SHA-256 with the assembly
+summary, then approve the workflow run on the pull request. Wait for
+CI to pass before merging. If `main` advanced during the run, start a
 fresh run on the new revision. If GitHub Actions cannot open a pull request,
 the verified module remains available from the run. After checking the
 revision and digest, copy `Bridge.pm` from `bundled-bridge` into
