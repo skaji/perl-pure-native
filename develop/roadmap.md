@@ -116,8 +116,8 @@ other four targets green throughout.
   Check stable and trial filenames, archive contents and action revisions.
   Confirm PAUSE namespace permissions and the repository secret separately.
 - Build a test tarball from committed files. Check that the script, Perl
-  modules, bridge, example and license are present. Install into a clean
-  prefix and run the installed CLI outside the checkout. Exercise both
+  modules, bridge, tests and license are present. Install into a clean
+  prefix and run the installed CLI on the checkout's example. Exercise both
   Module::Build::Tiny and a static installer because META.json advertises
   static installation.
 - On a tag, test the committed bridge on each target. Produce the release

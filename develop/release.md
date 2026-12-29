@@ -23,8 +23,10 @@ perl develop/rehearse-release.pl
 
 The rehearsal makes a temporary archive from HEAD and checks its contents
 and metadata. It runs the distribution tests and installs into two clean
-prefixes with Module::Build::Tiny and cpm static install. It runs the
-installed command outside the checkout, then calls the generated module.
+prefixes with Module::Build::Tiny and cpm static install. In each prefix,
+it runs the installed command on `eg/reverse.c` and calls the generated
+module with `eg/embedded.pl`. Both examples come from the checkout.
+The archive excludes `eg/` and `native/`.
 Use `--archive FILE` to check an existing archive or `--cpm FILE` to
 select a standalone cpm script.
 

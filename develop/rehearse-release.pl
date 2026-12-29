@@ -50,13 +50,12 @@ for my $path ($tar->list_files) {
 }
 $tar->extract or die "Extract $archive: " . $tar->error;
 chdir $name or die "Missing archive root $name: $!";
-for my $file (qw(Build.PL Changes LICENSE META.json eg/reverse.c eg/reverse.pl eg/embedded.pl
-                 native/bridge.c native/wipe.h native/windows.c native/win-api.h script/perl-pure-native
+for my $file (qw(Build.PL Changes LICENSE META.json script/perl-pure-native
                  lib/Perl/Pure/Native.pm lib/Perl/Pure/Native/Bridge.pm
                  lib/Perl/Pure/Native/CLI.pm t/images.t t/reverse.t t/lib/My/App/Images.pm)) {
     die "Missing $file in $archive\n" unless -s $file;
 }
-for my $dir (qw(.github develop xt)) {
+for my $dir (qw(.github develop eg native xt)) {
     die "Unexpected $dir in $archive\n" if -e $dir;
 }
 my $dist = CPAN::Meta->load_file('META.json');
@@ -108,10 +107,10 @@ for my $mode (qw(normal static)) {
     # on Windows install only the Perl script.
     my @command = $^O ne 'MSWin32' ? ($cli)
         : -f "$cli.bat" ? ($^X, '-x', "$cli.bat") : ($^X, $cli);
-    run(@command, '--module', 'My::App::Images', "$tmp/$name/eg/reverse.c");
+    run(@command, '--module', 'My::App::Images', "$root/eg/reverse.c");
     die "Missing generated module\n" unless -s 'lib/My/App/Images.pm';
     run($^X, '-Ilib', "$tmp/example.pl", $version, $trial);
-    run($^X, '-Ilib', "$tmp/$name/eg/embedded.pl", 'hello');
+    run($^X, '-Ilib', "$root/eg/embedded.pl", 'hello');
     say "Installed CLI and embedded call passed ($mode)";
 }
 say "Verified $name.tar.gz";
