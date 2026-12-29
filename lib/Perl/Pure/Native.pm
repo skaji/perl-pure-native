@@ -302,7 +302,32 @@ checks cannot guarantee that a new Perl ABI will work.
 
 =head1 SEE ALSO
 
-L<perl-pure-native>, L<FFI::Platypus>, L<Affix>, L<P5NCI>
+L<perl-pure-native> compiles a C source file for the current host or
+packages prebuilt libraries for several platforms in one Perl module.
+
+For C functions with other signatures, these foreign function interfaces
+let you declare the argument and return types in Perl.
+
+=over 4
+
+=item *
+
+L<FFI::Platypus> uses C<libffi> to call native functions. Its C<attach>
+method exposes a C function as a named Perl subroutine.
+
+=item *
+
+L<Affix> uses C<infix> to generate code for the call at runtime.
+C<wrap> returns a code reference and C<affix> installs a named Perl
+subroutine.
+
+=back
+
+Like Perl::Pure::Native, L<P5NCI> returns a closure that passes the C
+function's address to a wrapper. Its C<load_func> selects a wrapper by
+signature from a set built at installation time. Perl::Pure::Native
+ships a prebuilt bridge for one L<C signature|/function> that operates
+on byte strings.
 
 =head1 ARTIFACT ATTESTATIONS
 
