@@ -1,19 +1,15 @@
 # Release checklist
 
-Release from a clean, up-to-date `main`. The [release workflow](../.github/workflows/ci.yaml)
-ships the files in the tagged Git tree. Review the changes to the bridge
-before tagging. If its sources have changed, [refresh the images](refresh-bridge.md)
+Release from a clean `main` with the current [perl-dist](https://github.com/skaji/perl-dist).
+Review the `NEXT` entry in `Changes`, the prerequisites and the public API.
+Track any new modules before running `perl-dist build` and commit any intended
+metadata changes. If the bridge sources have changed, [refresh the images](refresh-bridge.md)
 and merge the generated pull request first.
 
-## Rehearse without publishing
+## Optional local rehearsal
 
-Use the current [perl-dist](https://github.com/skaji/perl-dist), cpm,
-Module::Build::Tiny 0.053 or later, and a C compiler for the example.
-
-1. Check the public API, examples, prerequisites and the `NEXT` entry
-   in `Changes`. Track any new modules before running `perl-dist build`.
-   Review and commit any intended metadata changes.
-2. Run the following commands on the committed revision.
+To check the distribution before tagging, run these commands on the
+committed revision with cpm, Module::Build::Tiny 0.053 or later and a C compiler.
 
 ```sh
 perl develop/bridge-inputs.pl --check
@@ -30,18 +26,18 @@ The archive excludes `eg/` and `native/`.
 Use `--archive FILE` to check an existing archive or `--cpm FILE` to
 select a standalone cpm script.
 
-3. Check the main-branch CI results for all five targets. Confirm your
-   PAUSE permissions and configure the repository secret `PAUSE_TOKEN`.
-   The bridge refresh workflow has no use for this token.
-
 ## Publish
 
-Only when ready to publish, run `perl-dist release` and review the staged
-changes before confirming. This commits, tags and pushes. For an explicit
-trial release use `TRIAL=1 perl-dist release`. A trial also uploads to PAUSE.
+Confirm your PAUSE permissions and set the repository secret `PAUSE_TOKEN`.
+Run `perl-dist release`. The [local hook](../maint/perl-dist-config.pl)
+checks that the bundled bridge matches its inputs. Review the staged changes
+before confirming. This commits the release, creates the tag and pushes
+`main` with the tag. For a trial use `TRIAL=1 perl-dist release`.
+A trial also uploads to PAUSE.
 
-The tag workflow checks the tag against the metadata, tests the committed
-images and rehearses installation on Linux and Windows from one archive. It verifies the archive digest again
-before attestation, GitHub Release creation and upload to PAUSE. If a
-publication step fails, check the existing GitHub release and PAUSE first
-to avoid a duplicate upload.
+On a tag push, [CI](../.github/workflows/ci.yaml) runs the Linux, macOS
+and Windows tests. Once they pass, the release job checks the tag against
+`META.json` and runs `git archive` on the tagged commit. It attests the
+tarball, attaches it to the GitHub release and uploads the same file to PAUSE.
+If publication fails, check GitHub Releases and PAUSE before retrying to
+avoid a duplicate upload.

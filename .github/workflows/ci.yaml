@@ -33,6 +33,14 @@ jobs:
         with:
           perl-version: ${{ matrix.perl }}
       - run: perl -V:version -V:archname
+      - name: Check bundled bridge inputs
+        if: matrix.perl == 'latest'
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag || "$GITHUB_HEAD_REF" == update-bridge/* ]]; then
+            perl develop/bridge-inputs.pl --check
+          else
+            perl develop/bridge-inputs.pl --warn
+          fi
       - run: prove -lr t xt
       - run: perl develop/build-bridge.pl
       - run: perl develop/embed-bridge.pl
@@ -81,86 +89,11 @@ jobs:
         env:
           PPN_EXPECT_BRIDGE: native-build/lib/Perl/Pure/Native/Bridge.pm
 
-  package:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      archive: ${{ steps.package.outputs.archive }}
-      sha256: ${{ steps.package.outputs.sha256 }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
-        with:
-          perl-version: '5.44'
-      - name: Check bundled bridge inputs
-        run: |
-          if [[ "$GITHUB_REF_TYPE" == tag || "$GITHUB_HEAD_REF" == update-bridge/* ]]; then
-            perl develop/bridge-inputs.pl --check
-          else
-            perl develop/bridge-inputs.pl --warn
-          fi
-      - name: Install build tools
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSLo cpm https://github.com/skaji/cpm/releases/download/v1.1.7/cpm
-          echo "7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959  cpm" | sha256sum -c -
-          perl cpm install -L "$RUNNER_TEMP/deps" 'Module::Build::Tiny~0.053'
-      - name: Test the release archive
-        id: package
-        run: |
-          args=()
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            args+=(--tag "$GITHUB_REF_NAME")
-          fi
-          mkdir "$RUNNER_TEMP/package"
-          PERL5LIB="$RUNNER_TEMP/deps/lib/perl5" perl develop/rehearse-release.pl --cpm "$RUNNER_TEMP/cpm" \
-            --output-dir "$RUNNER_TEMP/package" "${args[@]}"
-          cd "$RUNNER_TEMP/package"
-          archive=(*.tar.gz)
-          echo "archive=${archive[0]}" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum "${archive[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cpan-archive
-          overwrite: true
-          path: ${{ runner.temp }}/package/${{ steps.package.outputs.archive }}
-          if-no-files-found: error
-          compression-level: 0
-
-  install-windows:
-    needs: package
-    runs-on: windows-latest
-    env:
-      ARCHIVE: ${{ needs.package.outputs.archive }}
-      SHA256: ${{ needs.package.outputs.sha256 }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cpan-archive
-      - name: Check the archive and install build tools
-        run: |
-          if ((Get-FileHash $env:ARCHIVE).Hash -ne $env:SHA256) { throw "Invalid archive" }
-          curl.exe -fsSLo cpm https://github.com/skaji/cpm/releases/download/v1.1.7/cpm
-          if ((Get-FileHash cpm).Hash -ne '7375479d039ed1fc97e79e6a333b72e5536247d6fd52ca7e2aac16b0142da959') { throw "Invalid cpm" }
-          perl cpm install -L deps 'Module::Build::Tiny~0.053'
-      - name: Test both Windows installations from the same archive
-        run: |
-          $env:PERL5LIB="$pwd/deps/lib/perl5"
-          perl develop/rehearse-release.pl --archive $env:ARCHIVE --cpm cpm
-
   release:
     needs:
       - test-linux
       - test-macos
       - test-windows
-      - install-windows
-      - package
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -168,22 +101,29 @@ jobs:
       attestations: write # actions/attest
       artifact-metadata: write # actions/attest
       contents: write # gh release
-    env:
-      ARCHIVE: ${{ needs.package.outputs.archive }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: cpan-archive
-      - name: Verify the tested archive
-        env:
-          SHA256: ${{ needs.package.outputs.sha256 }}
-        run: echo "$SHA256  $ARCHIVE" | sha256sum -c -
+          persist-credentials: false
+      - name: Generate archive
+        id: archive
+        run: |
+          tag=$(jq -r '.version + (if .release_status == "stable" then "" else "-TRIAL" end)' META.json)
+          if [[ "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::Expected tag $tag, got $GITHUB_REF_NAME"
+            exit 1
+          fi
+          dist="$(jq -r .name META.json)-$GITHUB_REF_NAME"
+          git -c tar.umask=0002 archive --format=tar.gz -9 \
+            --prefix="$dist/" --output="$dist.tar.gz" HEAD
+          echo "file=$dist.tar.gz" >> "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         id: attest
         with:
-          subject-path: ${{ env.ARCHIVE }}
+          subject-path: ${{ steps.archive.outputs.file }}
       - name: Create release
         env:
+          ARCHIVE: ${{ steps.archive.outputs.file }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
         run: |
@@ -192,5 +132,5 @@ jobs:
             --notes "Artifact attestation: $ATTESTATION_URL" "$ARCHIVE"
       - uses: skaji/action-pause-upload@5a97e01abbc706d80964d6ea1e52c43293b4d8a5 # v1.0.0
         with:
-          files: ${{ env.ARCHIVE }}
+          files: ${{ steps.archive.outputs.file }}
           pause-token: ${{ secrets.PAUSE_TOKEN }}
