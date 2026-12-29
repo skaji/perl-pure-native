@@ -8,7 +8,7 @@ embedded NULs. Build it once from the repository root on Linux or macOS
 ```sh
 perl develop/build-native.pl
 perl develop/embed-native.pl
-perl -Ilib -Ibuild/lib eg/reverse.pl hello
+perl -Ilib -Inative-build/lib eg/reverse.pl hello
 # olleh
 ```
 

@@ -6,9 +6,9 @@ use Test::More;
 use Config;
 use File::Temp ();
 
-use lib 'build/lib';
+use lib 'native-build/lib';
 plan skip_all => 'Build the reverse example first'
-    unless -f 'build/lib/Perl/Pure/Native/Reverse.pm';
+    unless -f 'native-build/lib/Perl/Pure/Native/Reverse.pm';
 
 require Perl::Pure::Native;
 require Perl::Pure::Native::Reverse;

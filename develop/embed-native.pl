@@ -47,7 +47,7 @@ for (@ARGV) {
 }
 
 my $operation = 'reverse';
-my $dir = 'build/lib/Perl/Pure/Native';
+my $dir = 'native-build/lib/Perl/Pure/Native';
 make_path($dir);
 my $path = "$dir/Reverse.pm";
 my $source = <<'HEADER';
@@ -59,7 +59,7 @@ use warnings;
 HEADER
 $source .= "sub images {\n    return {\n";
 for my $target (sort keys %targets) {
-    my $bytes = read_file("build/$operation-$target");
+    my $bytes = read_file("native-build/$operation-$target");
     check_image($bytes, $target, $operation);
     my $digest = sha256_hex($bytes);
     my $compressed = compress($bytes, 9) // die "Compress $operation for $target\n";

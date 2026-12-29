@@ -19,7 +19,7 @@ my $prefix = !$darwin && $arch ne $host ? "$cpu-linux-gnu-" : '';
 my $cc = $ENV{CC} // ($prefix ? $prefix . 'gcc' : 'cc');
 my $dir = File::Temp->newdir;
 my $target = "$^O-$arch";
-make_path('build');
+make_path('native-build');
 
 my sub run (@args) {
     system(@args) == 0 or die "Failed: @args\n";
@@ -67,7 +67,7 @@ for my $abi (qw(single single_wide multi multi_wide)) {
         $abi =~ /^multi/ ? '-DMULTI' : (), $abi =~ /wide$/ ? '-DWIDE' : (),
         '-c', 'native/bridge.c', '-o', $bridge[-1]);
 }
-my $path = "build/$name-$target";
+my $path = "native-build/$name-$target";
 run($cc, @flags, @link, @bridge, "native/$name.c",
     '-o', "$dir/$name");
 inspect("$dir/$name");

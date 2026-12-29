@@ -25,7 +25,7 @@ jobs:
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
       - run: perl develop/build-native.pl
       - run: perl develop/embed-native.pl
-      - run: perl -Ilib -Ibuild/lib eg/reverse.pl
+      - run: perl -Ilib -Inative-build/lib eg/reverse.pl
       - run: prove -lr t xt
   test-macos:
     runs-on: macos-latest
@@ -36,7 +36,7 @@ jobs:
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | sudo -H /usr/bin/perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
       - run: /usr/bin/perl develop/build-native.pl
       - run: /usr/bin/perl develop/embed-native.pl
-      - run: /usr/bin/perl -Ilib -Ibuild/lib eg/reverse.pl
+      - run: /usr/bin/perl -Ilib -Inative-build/lib eg/reverse.pl
       - run: /usr/bin/prove -lr t xt
   test-windows:
     runs-on: windows-latest

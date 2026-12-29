@@ -7,20 +7,20 @@ neither Perl headers nor a link-time dependency on libperl.
 ```sh
 perl develop/build-native.pl
 perl develop/embed-native.pl
-perl -Ilib -Ibuild/lib eg/reverse.pl hello
+perl -Ilib -Inative-build/lib eg/reverse.pl hello
 prove -lr t xt
 ```
 
-The build writes `build/reverse-<os>-<arch>`. The embedding step checks the
+The build writes `native-build/reverse-<os>-<arch>`. The embedding step checks the
 object format, CPU and entry point names, then writes a compressed image
-and its SHA-256 digest to `build/lib/Perl/Pure/Native/Reverse.pm`.
+and its SHA-256 digest to `native-build/lib/Perl/Pure/Native/Reverse.pm`.
 The bridge tests skip if that module is absent. Generated files stay
-under `build/` and are excluded from Git.
+under `native-build/` and are excluded from Git.
 
-To run the example elsewhere, copy `lib/`, `build/lib/` and
+To run the example elsewhere, copy `lib/`, `native-build/lib/` and
 `eg/reverse.pl`. The target needs only Perl and its core modules.
 To package multiple targets, collect the corresponding binaries in
-`build/` and list all desired targets in one invocation.
+`native-build/` and list all desired targets in one invocation.
 
 ```sh
 perl develop/embed-native.pl darwin-arm64 darwin-amd64 linux-arm64 linux-amd64
