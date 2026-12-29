@@ -17,7 +17,7 @@ plan skip_all => $@ unless $target;
 
 my $dir = File::Temp->newdir;
 my $library = "$dir/test.so";
-system($ENV{CC} // 'cc', '-O3', '-shared', '-fPIC', 'native/reverse.c',
+system($ENV{CC} // 'cc', '-O3', '-shared', '-fPIC', 'eg/reverse.c',
     'xt/identity.c', '-o', $library) == 0 or die "Cannot build test library";
 my $bytes = do {
     open my $fh, '<:raw', $library or die "Open $library: $!";

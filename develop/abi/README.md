@@ -1,6 +1,6 @@
 # How much of the Perl ABI does reverse need?
 
-The C [transform](../../native/reverse.c) already takes plain buffers.
+The C function [reverse](../../eg/reverse.c) already takes plain buffers.
 The question is how to get those buffers and transfer control to C.
 These experiments leave the library unchanged. Run each script in a
 fresh process from the repository root. Use only locally built images.
@@ -17,7 +17,7 @@ fresh process from the repository root. Use only locally built images.
 ```sh
 sh develop/abi/build.sh
 perl -Ilib develop/abi/check.pl
-cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
 perl -Ilib develop/abi/bench.pl
 ```
 

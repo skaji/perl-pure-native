@@ -3,11 +3,11 @@
 Call a C function that transforms bytes using a prebuilt Perl bridge.
 The module bundles bridges for Linux and macOS on amd64 and arm64.
 
-Compile just [reverse.c](native/reverse.c) with a C compiler. It uses
+Compile just [reverse.c](eg/reverse.c) with a C compiler. It uses
 standard C headers and exports a single function named `reverse`.
 
 ```sh
-cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
 perl -Ilib eg/reverse.pl hello
 # olleh
 ```

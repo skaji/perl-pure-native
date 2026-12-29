@@ -23,7 +23,7 @@ jobs:
           perl-version: ${{ matrix.perl-version }}
       - name: Install Dependencies
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+      - run: cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
       - run: perl -Ilib eg/reverse.pl hello
       - run: prove -lr t xt
       - run: perl develop/build-bridge.pl
@@ -36,7 +36,7 @@ jobs:
       - run: /usr/bin/perl -V
       - name: Install Dependencies
         run: curl -fsSL https://github.com/skaji/cpm/releases/latest/download/cpm | sudo -H /usr/bin/perl - install -g --top-level-phase runtime,test,develop --top-level-relationship requires,recommends --show-build-log-on-failure
-      - run: cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+      - run: cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
       - run: /usr/bin/perl -Ilib eg/reverse.pl hello
       - run: /usr/bin/prove -lr t xt
       - run: /usr/bin/perl develop/build-bridge.pl

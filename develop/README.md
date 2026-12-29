@@ -6,7 +6,7 @@ Run from the repository root. The example uses the checked-in
 [bridge images](../lib/Perl/Pure/Native/Bridge.pm).
 
 ```sh
-cc -O3 -shared -fPIC native/reverse.c -o reverse.so
+cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
 perl -Ilib eg/reverse.pl hello
 prove -lr t xt
 ```
@@ -17,7 +17,7 @@ and embedded loading, including nested calls to different functions.
 
 ## Call a library
 
-[reverse.c](../native/reverse.c) needs only standard C headers. Each
+[reverse.c](../eg/reverse.c) needs only standard C headers. Each
 exported function takes an input pointer and length followed by an
 output pointer and capacity. Return the output length or `SIZE_MAX`
 on failure. Neither pointer may be retained. The output buffer lives
