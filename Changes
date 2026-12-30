@@ -1,6 +1,6 @@
 Revision history for Perl-Standalone-Native
 
-NEXT
+v0.2.0  2026-12-30 12:27:12 JST
   - Breaking change: generate one module per target and use names like
     linux_amd64. Regenerate images and pass the module prefix to load.
   - Add load_image for an explicit image and load_file for a library path.
