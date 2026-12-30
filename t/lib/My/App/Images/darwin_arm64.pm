@@ -6,7 +6,7 @@ use warnings;
 sub image {
     return {
         target => 'darwin_arm64',
-        data => <<'IMAGE',
+        data => <<'__IMAGE__',
 eNrt3E1oE0EUB/C3X1I1Yg9BokVIRSQVm7ZSJAjSIFYaK61iwBWRpaVrGzWKm1gbWzWIOYi34iE9
 iAiCKHpQexWCiBcPGgsWpIgeKsSgUPBQQmmcyUybsHqoepP/D15m3+7Mm5eP6+RN6duih0ghpo4F
 u6aASpQhYSOLLAvLinaaUfpV+Pe5IUORty0raY8kq9Pc9UZUMbbX5GptXZ3StSnvq6tS52Ckp7tz
@@ -18,7 +18,7 @@ gxOHR3fv5Hsv12W7ag2Va000eWo7iX6W8O8zRNXetUCvwVe3XEg4LWdi/TyOpBJJOx7cGxxIsUys
 7GxznxPf1U5TDy7fmX17b/UGoztY/8XTuGpr6uut8+NXOtp6ng3aM57HVx89Nc+9KpzM6dP5/Gm1
 1zTKY5NjlzIfnt/surHj/r8+33984Ucx61sws/NHr7/Y9PJ1JFNYfNc2MdOfLM2e+F6Uvf8Elxao
 dg==
-IMAGE
+__IMAGE__
     };
 }
 

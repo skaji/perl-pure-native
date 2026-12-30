@@ -6,7 +6,7 @@ use warnings;
 sub image {
     return {
         target => 'freebsd_amd64',
-        data => <<'IMAGE',
+        data => <<'__IMAGE__',
 eNqtVc9r1EAUfknTdndLodTL2kOJetAeks2uFbelWJFacsjFquBFJN0dktTdJCTZak96EVpP/ZOq
 PdiT/0XvIrgIgnGyebOZDG1V2A8yH/N2vnk/5vH23WNrW5akKiCm4AFIUOAhsqnwtjbM0rUGVZih
 e4U7J/KhVOYK2iXUXYY1ucywUOim6beB9o3FMutQZl6XxRqiLrxZ5mM8fjxf1sn/qoNyfjvnSVf5
@@ -17,7 +17,7 @@ JDr9Uc0MQeRouVAzNKdl3G937dW7pHXPXgGwPP81idZVy9oa3858Xy3WmqsGRXtlkuHo3QM/PuiD
 7vgD3bVjF3DN7EkEekLeJqOd3fc6oEekFwWvQrvb9XwHMs994tMDsUtPJ/buRPp0jus59v6MDSje
 U+L6p869/5D2EtOz92esCr1cEfxfw96ShX4Zs6BXBL4+mp2FnvUn4+oF+fK4wc2o0lyThXkm+GW4
 jdopEOaNXJ43ipD/AhT1rXB6uDX+Q8gxf3X8m2gzxIdF/fCS/BmbvG8OQzTu/KV+fwDSx7KA
-IMAGE
+__IMAGE__
     };
 }
 

@@ -94,8 +94,8 @@ sub write_module ($module, $root, $target, $bytes, $header) {
     binmode $fh, ':raw' or die "Set binary mode for $path: $!\n";
     my $compressed = compress($bytes, 9) // die "Compress image for $target\n";
     print {$fh} "package $module\::$target;\nuse v5.24;\nuse warnings;\n\n",
-        $header, "sub image {\n    return {\n        target => '$target',\n        data => <<'IMAGE',\n",
-        encode_base64($compressed), "IMAGE\n    };\n}\n\n1;\n" or die "Write $path: $!\n";
+        $header, "sub image {\n    return {\n        target => '$target',\n        data => <<'__IMAGE__',\n",
+        encode_base64($compressed), "__IMAGE__\n    };\n}\n\n1;\n" or die "Write $path: $!\n";
     close $fh or die "Close $path: $!\n";
     my $tmp = $fh->filename;
     chmod(0666 & ~umask, $tmp) or die "Set permissions for $path: $!\n" unless $^O eq 'MSWin32';

@@ -6,7 +6,7 @@ use warnings;
 sub image {
     return {
         target => 'linux_arm',
-        data => <<'IMAGE',
+        data => <<'__IMAGE__',
 eNrtWL1uE0EQnjmfHZ9BIsqPSCKSHChRjKKcbGMJkSayE0wDQlgUiO7OPnEubKO7NSIVL8ALUNPS
 UlLwCEgp8gIoLYUJkZAwM945EZ1cAPV+0ne7M/Pt7NxutfPm/sMWIkKKHJQhterED/P0sSFfBxfy
 FCuBA3/UGkeomWeD9Bx/e424qalAsyBxKxOPQLMw3QrgyVfVhRko6OXQpvis/LyW97ZkZHJNTVnP
@@ -17,7 +17,7 @@ DfsWgpdEiYqVH4D3YjDyIj+JwOseD5Ljvh5VDJ4KX6up5fd7HRIOyeoM+/1wQJNG+5HnKxX3gpEK
 k7/+Pz6nczob7gOcCF3pC4D0CZjLorXknMeiy0lPwJbzXhefJffCdDL9A8a2zPneXNTcuqSzZdwV
 TU7ugnsZkdiprij9FxT/mHRj0l3N5GPeE10lDVDRO5n6UPoglOtl6t8h3Z0Z/4GXamE8J117hu43
 HudnHQ==
-IMAGE
+__IMAGE__
     };
 }
 

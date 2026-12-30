@@ -6,7 +6,7 @@ use warnings;
 sub image {
     return {
         target => 'linux_amd64',
-        data => <<'IMAGE',
+        data => <<'__IMAGE__',
 eNrtm99r01AUx0/S/ei2wspQKcyNPjhQ1KzFClbBCUWXhyE6nfhWujVbfEhb0lRWX3y1Pvm4P2c/
 HrbHzQfBP0CY+OBAVFAw5ibn2OTSrENEFM4H0m/vSb65yTn3Kffe57cX7qiKAkQCbkK3BXALdSMX
 jl2DUe83BWP+tQMQz4EaVUgHInyDobasBYhq2Of3l8W4pCZENewb8o7MbNDOzEX1EKJKPrWPbx+i
@@ -19,7 +19,7 @@ ALSm2XRsp7IM2lqtpZmVpglatV1rtq1AHRs0x1h3QDPM8qpdsYyyWbW7LdBqdcfwzQ273jBsp+0b
 K9aTFe+edc+4Urcso+b8ofcV+f/i5Zi2HVAdSc9hXJXqQpzGe6hSnUnpO0kCa5iU6j2F51Rp3JCO
 SP3J42AGumvkfdJRLfTxX8QY9R+3H4CQ93AUJX8mG9VL0vVy/kreMRzyx+1jiPM/wndPSOOX9hvs
 h/If9lOayvj8dP6Q9iXMRusk909aRX9OHli5bn165T+svb59zaDf6lO/n0yLku8=
-IMAGE
+__IMAGE__
     };
 }
 
