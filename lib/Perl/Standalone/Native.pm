@@ -126,10 +126,12 @@ my sub load_file ($bytes) {
     return { lib => $lib, path => $path };
 }
 
-our ($binding, $input, $output);
-sub _collect ($bytes) {
-    die "Native bridge requires bytes" if !defined($bytes) || ref($bytes) || utf8::is_utf8($bytes);
-    $input = $bytes;
+our ($binding, $input, $input2, $output);
+sub _collect {
+    ($input, $input2) = @_;
+    die "Native bridge requires bytes"
+        if !defined($input) || ref($input) || utf8::is_utf8($input)
+        || (@_ == 2 && (!defined($input2) || ref($input2) || utf8::is_utf8($input2)));
 }
 
 my sub load_image ($digest, $encoded, $mode) {
@@ -167,7 +169,7 @@ my sub find_symbol ($handle, $name) {
 my sub install_bridge ($target, $mode) {
     require Perl::Standalone::Native::Bridge;
     my $handle = embedded(Perl::Standalone::Native::Bridge::images(), $target, $mode);
-    my $symbol = 'bridge_v1_' . ($Config{usemultiplicity} ? 'multi' : 'single');
+    my $symbol = 'bridge_v2_' . ($Config{usemultiplicity} ? 'multi' : 'single');
     $symbol .= '_wide' if $^V ge v5.40.0;
     my $addr = find_symbol($handle, $symbol);
     return DynaLoader::dl_install_xsub(__PACKAGE__ . '::_invoke', $addr, $handle->{path})
@@ -195,23 +197,29 @@ sub load ($class, $source, $mode = 'auto') {
     return bless { handle => $handle, invoke => $invoke }, $class;
 }
 
-sub function ($self, $name) {
+my sub bind_function ($self, $name, $inputs) {
     die "Native DLL unavailable during teardown" if $^O eq 'MSWin32' && ${^GLOBAL_PHASE} eq 'DESTRUCT';
     die "Invalid native function" unless defined($name) && !ref($name)
         && $name =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
-    return $self->{handle}{calls}{$name} if $self->{handle}{calls}{$name};
+    my $calls = $self->{handle}{calls}{$inputs} //= {};
+    return $calls->{$name} if $calls->{$name};
     # J follows UV width. L always packs four bytes in native order.
-    my $pointer = pack($Config{ptrsize} == 4 ? 'L' : 'J', find_symbol($self->{handle}, $name));
+    my $binding_bytes = pack($Config{ptrsize} == 4 ? 'LC' : 'JC', find_symbol($self->{handle}, $name), $inputs);
     my $invoke = $self->{invoke};
-    return $self->{handle}{calls}{$name} = sub ($bytes) {
+    my $expected = $inputs == 1 ? "one argument" : "two arguments";
+    return $calls->{$name} = sub {
+        die "Expected $expected for $name" unless @_ == $inputs;
         # DLL references may already have been released by global destruction.
         die "Native DLL unavailable during teardown" if $^O eq 'MSWin32' && ${^GLOBAL_PHASE} eq 'DESTRUCT';
-        local $binding = $pointer;
-        local ($input, $output);
-        $invoke->($bytes);
+        local $binding = $binding_bytes;
+        local ($input, $input2, $output);
+        $invoke->(@_);
         return $output;
     };
 }
+
+sub function ($self, $name) { bind_function($self, $name, 1) }
+sub function2 ($self, $name) { bind_function($self, $name, 2) }
 
 1;
 __END__
@@ -244,8 +252,8 @@ Alternatively, load a shared library directly.
 
 =head1 DESCRIPTION
 
-Perl::Standalone::Native calls C functions that transform one byte string
-into another. The C code needs no Perl headers. The module includes a
+Perl::Standalone::Native calls C functions that transform one or two byte
+strings into a byte string. The C code needs no Perl headers. The module includes a
 prebuilt bridge for each supported platform. Use L<perl-standalone-native>
 to package one or more compiled libraries as Perl data. Recipients
 need Perl 5.24 or later, this module, core modules and any external
@@ -286,7 +294,7 @@ behind.
   my $call = $lib->function('reverse');
   my $result = $call->($bytes);
 
-Each exported function must follow this C calling convention.
+Use C<function> for a C function with one input.
 
   size_t reverse(const unsigned char *in, size_t len,
                  unsigned char *out, size_t capacity);
@@ -299,6 +307,22 @@ function's type or prevent buffer overruns.
 The code reference takes one byte string without the UTF-8 flag and
 returns bytes, including an empty string. A returned size greater than
 the capacity yields C<undef>. Invalid arguments raise an exception.
+
+=head2 function2
+
+  my $search = $lib->function2('search');
+  my $result = $search->($index, $query);
+
+Use C<function2> to pass two byte strings separately, for example to
+search a large index without concatenating it with each query.
+
+  size_t search(const unsigned char *index, size_t index_len,
+                const unsigned char *query, size_t query_len,
+                unsigned char *out, size_t capacity);
+
+Both arguments must be byte strings without the UTF-8 flag. The same
+buffer lifetime, output limit and return rules apply as for L</function>.
+The bridge does not clear its output buffer after either kind of call.
 
 =head1 PLATFORMS
 
@@ -340,8 +364,7 @@ subroutine.
 Like Perl::Standalone::Native, L<P5NCI> returns a closure that passes the C
 function's address to a wrapper. Its C<load_func> selects a wrapper by
 signature from a set built at installation time. Perl::Standalone::Native
-ships a prebuilt bridge for one L<C signature|/function> that operates
-on byte strings.
+ships a prebuilt bridge for L<one input|/function> or L<two inputs|/function2>.
 
 =head1 ARTIFACT ATTESTATIONS
 

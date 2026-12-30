@@ -1,6 +1,6 @@
 # Perl::Standalone::Native
 
-Call a C function from Perl with one byte string in and one byte string out.
+Call a C function from Perl with one or two byte strings in and one byte string out.
 Write ordinary C using standard headers. You can ship the compiled code in
 a Perl module so your users need no compiler or separate copy of your library.
 
@@ -79,16 +79,31 @@ my $lib = Perl::Standalone::Native->load('./reverse.so');
 
 ## Calling convention
 
-Every exported function must have this signature, with any exported name.
+Use `function` for a single input.
 
 ```c
 size_t reverse(const unsigned char *in, size_t len,
                unsigned char *out, size_t capacity);
 ```
 
-Read up to `len` bytes and write at most `capacity` bytes (currently 16,401).
+Use `function2` to pass two inputs separately. For example, you can reuse
+a large index without concatenating it with each query.
+
+```perl
+my $search = $lib->function2('search');
+my $result = $search->($index, $query);
+```
+
+```c
+size_t search(const unsigned char *index, size_t index_len,
+              const unsigned char *query, size_t query_len,
+              unsigned char *out, size_t capacity);
+```
+
+Read each input within its length and write at most `capacity` bytes (currently 16,401).
 Return the number of bytes written or `SIZE_MAX` for failure (`undef` in
-Perl). Empty output is valid. Both buffers expire on return.
+Perl). Empty output is valid. All buffers expire on return.
+The bridge does not clear the output buffer after the call.
 
 **Experimental.** Only bind trusted functions with the exact signature.
 An incompatible library or a buffer overrun can crash Perl.

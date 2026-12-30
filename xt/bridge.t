@@ -72,6 +72,21 @@ if (my $expected = $ENV{PSN_EXPECT_BRIDGE}) {
 is $bridge->load($images)->function('reverse'), $invoke, 'reuse installed operation';
 my $lib = $bridge->load($library);
 my $identity = $lib->function('identity');
+my $concat = $lib->function2('concat');
+is $lib->function2('concat'), $concat, 'reuse two-input binding';
+is $concat->("a\0b", "\xffc"), "a\0b\xffc", 'independent binary inputs';
+is $concat->('', ''), '', 'two empty inputs';
+is $concat->('', 'right'), 'right', 'empty first input';
+is $concat->('left', ''), 'left', 'empty second input';
+is length($concat->('a' x 16400, 'b')), 16401, 'combined output at capacity';
+is $concat->('a' x 16400, 'bb'), undef, 'combined output exceeds capacity';
+is $bridge->load($images)->function2('concat')->('a', 'b'), 'ab', 'two inputs from embedded image';
+for my $args ([], ['a'], ['a', 'b', 'c']) {
+    eval { $concat->(@$args) };
+    like $@, qr/Expected two/, 'reject wrong argument count';
+}
+eval { $identity->('a', 'b') };
+like $@, qr/Expected one/, 'single-input binding rejects a second argument';
 is $identity->('abc'), 'abc', 'second symbol';
 is $lib->function('reverse')->('abc'), 'cba', 'first symbol from disk';
 is $identity->('abc'), 'abc', 'independent bindings';
@@ -88,6 +103,11 @@ is $invoke->('x' x 16402), undef, 'operation can decline input';
 for my $bad (undef, [], "\x{100}") {
     eval { $invoke->($bad) };
     like $@, qr/requires bytes/, 'reject non-bytes during the callback';
+    eval { $concat->($bad, 'b') };
+    like $@, qr/requires bytes/, 'reject invalid first input';
+    eval { $concat->('a', $bad) };
+    like $@, qr/requires bytes/, 'reject invalid second input';
+    is $concat->('a', 'b'), 'ab', 'recover after rejecting either input';
     is $invoke->('ab'), 'ba', 'recover from callback exception';
 }
 
@@ -98,16 +118,19 @@ for my $bad (undef, [], "\x{100}") {
     local *Perl::Standalone::Native::_collect = sub {
         $collect->(@_);
         if (!$depth++) {
+            is $concat->('in', 'ner'), 'inner', 'nested two-input call';
             is $identity->('inner'), 'inner', 'nested call to a different binding';
             is $invoke->('x' x 16402), undef, 'nested failure';
         }
     };
     is $invoke->('outer'), 'retuo', 'nested call restores the outer bytes';
+    $depth = 0;
+    is $concat->('out', 'er'), 'outer', 'nested calls restore both inputs';
 }
 
 my sub repeated () {
     for (1 .. 1000) {
-        my @items = (1, $invoke->('ab'), 2, $invoke->('cd'), 3);
+        my @items = (1, $invoke->('ab'), 2, $concat->('d', 'c'), 3);
         return 0 unless "@items" eq '1 ba 2 dc 3';
     }
     return 1;

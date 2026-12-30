@@ -1,5 +1,9 @@
 Revision history for Perl-Standalone-Native
 
+NEXT
+  - Add function2 to pass two byte strings to a C function.
+  - Stop clearing the bridge output buffer after each call.
+
 v0.1.0  2026-12-29 22:44:54 JST
   - Initial release as Perl::Standalone::Native (formerly Perl::Pure::Native).
 
