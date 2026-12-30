@@ -1,4 +1,4 @@
-package Perl::Standalone::Native v0.1.1;
+package Perl::Standalone::Native v0.1.2;
 use v5.24;
 use warnings;
 use experimental qw(lexical_subs signatures);
