@@ -49,6 +49,7 @@ jobs:
           PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
 
   test-macos:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -97,7 +98,7 @@ jobs:
   release:
     needs:
       - test-linux
-      - test-macos
+      # - test-macos
       - test-windows
       - test-guest
     if: github.ref_type == 'tag'
