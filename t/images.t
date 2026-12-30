@@ -18,7 +18,7 @@ for my $target (@targets) {
     is sha256_hex($image), $digest, "$target digest";
     like $image, qr/Perl::Standalone::Native::_collect\0/, "$target callback namespace";
     for my $abi (qw(single single_wide multi multi_wide)) {
-        like $image, qr/bridge_v1_${abi}\0/, "$target $abi";
+        like $image, qr/bridge_v2_${abi}\0/, "$target $abi";
     }
 }
 done_testing;

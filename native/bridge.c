@@ -1,5 +1,4 @@
 #include <stddef.h>
-#include "wipe.h"
 
 /* Build the four entry points separately. No interpreter structures are
  * dereferenced. This still assumes Perl's XSUB and callback conventions. */
@@ -18,6 +17,9 @@ typedef int Count;
 #endif
 
 typedef size_t (*Transform)(const unsigned char *, size_t, unsigned char *, size_t);
+typedef size_t (*Transform2)(const unsigned char *, size_t, const unsigned char *, size_t,
+                             unsigned char *, size_t);
+_Static_assert(sizeof(Transform2) == sizeof(Transform), "Unexpected function pointer size");
 _Static_assert(sizeof(Transform) == sizeof(size_t), "Unexpected function pointer size");
 
 typedef struct sv SV;
@@ -51,10 +53,8 @@ EXPORT void ENTRY(CTX CV *cv)
     if (!binding) return;
     size_t size;
     const char *address = Perl_sv_2pv_flags(ARG binding, &size, 0);
-    Transform transform;
-    if (!address || size != sizeof transform) return;
-    __builtin_memcpy(&transform, address, sizeof transform);
-    if (!transform) return;
+    if (!address || size != sizeof(Transform) + 1) return;
+    unsigned char inputs = address[sizeof(Transform)];
 
     SV *input = Perl_get_sv(ARG PACKAGE "input", 0);
     SV *output = Perl_get_sv(ARG PACKAGE "output", 0);
@@ -64,7 +64,24 @@ EXPORT void ENTRY(CTX CV *cv)
     const unsigned char *in = (const unsigned char *)Perl_sv_2pv_flags(ARG input, &len, 0);
     if (!in) return;
     unsigned char buf[OUTPUT_CAPACITY];
-    size_t n = transform(in, len, buf, sizeof buf);
+    size_t n;
+    if (inputs == 1) {
+        Transform transform;
+        __builtin_memcpy(&transform, address, sizeof transform);
+        if (!transform) return;
+        n = transform(in, len, buf, sizeof buf);
+    } else if (inputs == 2) {
+        Transform2 transform;
+        __builtin_memcpy(&transform, address, sizeof transform);
+        if (!transform) return;
+        SV *input2 = Perl_get_sv(ARG PACKAGE "input2", 0);
+        if (!input2) return;
+        size_t len2;
+        const unsigned char *in2 = (const unsigned char *)Perl_sv_2pv_flags(ARG input2, &len2, 0);
+        if (!in2) return;
+        n = transform(in, len, in2, len2, buf, sizeof buf);
+    } else {
+        return;
+    }
     if (n <= sizeof buf) Perl_sv_setpvn(ARG output, (const char *)buf, n);
-    native_wipe(buf, sizeof buf);
 }

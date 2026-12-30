@@ -98,9 +98,9 @@ prove -lv t/reverse.t
 ## Call a library
 
 [reverse.c](../eg/reverse.c) needs only standard C headers. Each
-exported function takes an input pointer and length followed by an
+exported function takes one or two input pointer and length pairs followed by an
 output pointer and capacity. Return the output length or `SIZE_MAX`
-on failure. Neither pointer may be retained. The output buffer lives
+on failure. Do not retain any buffer pointers. The output buffer lives
 on the C stack and holds 16,401 bytes. A check after the call cannot
 protect against a write past its end.
 
@@ -187,15 +187,17 @@ stable releases use the same [ABI checks](../lib/Perl/Standalone/Native.pm).
 Taint mode and builds advertising `-DPERL_RC_STACK` are excluded.
 
 The binding assumes that `DynaLoader::dl_find_symbol` returns the numeric
-address of the function on these platforms. Perl packs this address once
-per symbol using the pointer width. On 32-bit Linux, a Perl built with
-64-bit integers still needs a four-byte function pointer.
-Three dynamically localized variables hold the binding, input
-and output so nested calls restore all three. The XSUB reuses the caller's
-stack mark to invoke `_collect`, then copies the address into a function
-pointer and calls it with the validated input. No interpreter structures
-are dereferenced. Passing the checks does not guarantee compatibility
-with a new Perl release. A crash cannot be caught with `eval`.
+address of the function on these platforms. Perl packs the address at
+pointer width, then appends one byte for the input count (1 or 2). On
+32-bit Linux, a Perl built with 64-bit integers still needs a four-byte
+function pointer.
+
+Perl localizes the binding, both inputs and the output for nested calls.
+The XSUB reuses the caller's stack mark to invoke `_collect`, then uses
+the input count in the binding to select the C function type and pass
+the validated inputs. No interpreter structures are dereferenced.
+Passing the checks does not guarantee compatibility with a new Perl
+release. A crash cannot be caught with `eval`.
 
 ## Loading embedded libraries
 

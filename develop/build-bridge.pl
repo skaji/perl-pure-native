@@ -49,7 +49,7 @@ my sub capture (@args) {
 }
 
 my sub check_exports (@names) {
-    my $expected = join ' ', map { "bridge_v1_$_" } qw(multi multi_wide single single_wide);
+    my $expected = join ' ', map { "bridge_v2_$_" } qw(multi multi_wide single single_wide);
     die "Unexpected exports: @names" unless join(' ', sort @names) eq $expected;
 }
 
@@ -61,7 +61,7 @@ my sub inspect ($path) {
         die "Unexpected DLL imports: @dll" unless @dll == 1 && lc $dll[0] eq 'kernel32.dll';
         die "Expected AMD64 DLL" unless $info =~ /file format pei-x86-64/;
         # Binutils versions differ in the ordinal, hint and RVA columns.
-        check_exports($info =~ /\b(bridge_v1_\w+)\s*$/mg);
+        check_exports($info =~ /\b(bridge_v2_\w+)\s*$/mg);
         say "$path: " . (-s $path) . " bytes, imports @dll";
         return;
     }
@@ -104,7 +104,7 @@ my $capacity = 16384 + 1 + 16;
 my @bridge;
 for my $abi (qw(single single_wide multi multi_wide)) {
     push @bridge, "$dir/$abi.o";
-    run($cc, @flags, "-DENTRY=bridge_v1_$abi", "-DOUTPUT_CAPACITY=$capacity",
+    run($cc, @flags, "-DENTRY=bridge_v2_$abi", "-DOUTPUT_CAPACITY=$capacity",
         $abi =~ /^multi/ ? '-DMULTI' : (), $abi =~ /wide$/ ? '-DWIDE' : (),
         '-c', 'native/bridge.c', '-o', $bridge[-1]);
 }

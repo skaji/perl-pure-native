@@ -32,7 +32,7 @@ record a reduction from four arguments to three to save compilation time.
 address in a closure. It selects one XSUB per interpreter and uses it
 for every function. The four entry points in the
 [bridge](../native/bridge.c) cover differences in the Perl calling
-convention. All user functions take the same input and output buffers.
+convention. User functions take one or two input buffers and one output buffer.
 This keeps the bridge small and leaves data encoding to the caller.
 
 ## Calling other C signatures

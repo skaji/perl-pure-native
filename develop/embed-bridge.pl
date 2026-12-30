@@ -16,7 +16,7 @@ for my $target (@ARGV) {
     die "Wrong bridge namespace for $target\n"
         if index($bytes, "Perl::Standalone::Native::_collect\0") < 0;
     for my $abi (qw(single single_wide multi multi_wide)) {
-        my $symbol = "bridge_v1_$abi";
+        my $symbol = "bridge_v2_$abi";
         die "Missing $symbol in $target\n" if index($bytes, "$symbol\0") < 0;
     }
     $images{$target} = $bytes;
