@@ -10,7 +10,7 @@ concurrency: update-bridge-${{ github.ref }}
 
 env:
   PSN_REQUIRE_BRIDGE: '1'
-  PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
+  PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge
 
 jobs:
   build:
@@ -18,11 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: darwin-amd64, runner: macos-15-intel, cc: cc }
-          - { target: darwin-arm64, runner: macos-26, cc: cc }
-          - { target: linux-amd64, runner: ubuntu-24.04, cc: cc }
-          - { target: linux-arm64, runner: ubuntu-24.04-arm, cc: cc }
-          - { target: windows-amd64, runner: windows-latest, cc: gcc }
+          - { target: darwin_amd64, runner: macos-15-intel, cc: cc }
+          - { target: darwin_arm64, runner: macos-26, cc: cc }
+          - { target: linux_amd64, runner: ubuntu-24.04, cc: cc }
+          - { target: linux_arm64, runner: ubuntu-24.04-arm, cc: cc }
+          - { target: windows_amd64, runner: windows-latest, cc: gcc }
     runs-on: ${{ matrix.runner }}
     env:
       CC: ${{ matrix.cc }}
@@ -62,7 +62,7 @@ jobs:
           pattern: image-*
           path: native-build
           merge-multiple: true
-      - name: Check the target set and assemble Bridge.pm
+      - name: Check the target set and assemble bridge modules
         id: module
         shell: bash
         run: |
@@ -71,13 +71,13 @@ jobs:
           diff -u <(printf 'bridge-%s\n' "${targets[@]}") <(cd native-build && printf '%s\n' bridge-*)
           perl develop/embed-bridge.pl "${targets[@]}"
           perl develop/bridge-inputs.pl --check "$PSN_EXPECT_BRIDGE"
-          digest=$(sha256sum "$PSN_EXPECT_BRIDGE" | cut -d' ' -f1)
+          digest=$(perl develop/bridge-inputs.pl --sha256 "$PSN_EXPECT_BRIDGE")
           echo "sha256=$digest" >> "$GITHUB_OUTPUT"
           {
             echo "Source revision $GITHUB_SHA"
             echo
             echo '    SHA-256'
-            echo "    $digest  Bridge.pm"
+            echo "    $digest  Bridge/"
             sha256sum native-build/bridge-* | sed 's/^/    /'
             echo
             for target in "${targets[@]}"; do
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundled-bridge
-          path: native-build/lib/Perl/Standalone/Native
+          path: native-build/lib/Perl/Standalone/Native/Bridge
       - run: perl develop/bridge-inputs.pl --check ${{ env.PSN_EXPECT_BRIDGE }} '${{ needs.assemble.outputs.sha256 }}'
       - run: prove -Inative-build/lib -Ilib -r t xt
 
@@ -128,25 +128,25 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundled-bridge
-          path: native-build/lib/Perl/Standalone/Native
-      - name: Propose the verified module
+          path: native-build/lib/Perl/Standalone/Native/Bridge
+      - name: Propose the verified modules
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA256: ${{ needs.assemble.outputs.sha256 }}
         shell: bash
         run: |
-          # Check the downloaded file as data. Only the earlier read-only jobs run it.
-          echo "$EXPECTED_SHA256  $PSN_EXPECT_BRIDGE" | sha256sum --check
-          path=lib/Perl/Standalone/Native/Bridge.pm
-          if cmp -s "$PSN_EXPECT_BRIDGE" "$path"; then
-            echo "Bridge.pm is up to date."
+          # Check the downloaded files as data. Only the earlier read-only jobs run them.
+          perl develop/bridge-inputs.pl --check "$PSN_EXPECT_BRIDGE" "$EXPECTED_SHA256"
+          path=lib/Perl/Standalone/Native/Bridge
+          if diff -qr "$PSN_EXPECT_BRIDGE" "$path"; then
+            echo "Bridge directory is up to date."
             exit 0
           fi
           if [[ $(git ls-remote origin refs/heads/main | cut -f1) != "$GITHUB_SHA" ]]; then
             echo "::error::main has changed. Dispatch a new run from main."
             exit 1
           fi
-          cp "$PSN_EXPECT_BRIDGE" "$path"
+          cp "$PSN_EXPECT_BRIDGE"/*.pm "$path/"
           branch="update-bridge/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           title="Update bundled native bridge images"
           git config user.name 'github-actions[bot]'
@@ -156,4 +156,4 @@ jobs:
           git push origin "HEAD:refs/heads/$branch"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh pr create --base main --head "$branch" --title "$title" \
-            --body "Refresh the bundled bridge from $GITHUB_SHA. [This run]($url) tested the same Bridge.pm on all targets."
+            --body "Refresh the bundled bridge from $GITHUB_SHA. [This run]($url) tested the same modules on all targets."

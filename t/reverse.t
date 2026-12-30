@@ -10,9 +10,11 @@ if (!$target) {
     plan skip_all => $@;
 }
 
-require My::App::Images;
-my $lib = Perl::Standalone::Native->load(My::App::Images::images());
+my $lib = Perl::Standalone::Native->load('My::App::Images');
 my $reverse = $lib->function('reverse');
 is $reverse->('hello'), 'olleh', "call reverse on $target";
 
+for my $prefix (qw(My/App/Images Perl/Standalone/Native/Bridge)) {
+    is_deeply [grep { m{^\Q$prefix\E/} } keys %INC], ["$prefix/$target.pm"], "only $target from $prefix";
+}
 done_testing;

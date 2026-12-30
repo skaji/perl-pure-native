@@ -46,7 +46,7 @@ jobs:
       - run: perl develop/embed-bridge.pl
       - run: perl -Inative-build/lib -Ilib xt/bridge.t
         env:
-          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
+          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge
 
   test-macos:
     if: false
@@ -65,7 +65,7 @@ jobs:
       - run: /usr/bin/perl develop/embed-bridge.pl
       - run: /usr/bin/perl -Inative-build/lib -Ilib xt/bridge.t
         env:
-          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
+          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge
 
   test-windows:
     runs-on: windows-latest
@@ -79,7 +79,7 @@ jobs:
       - run: perl develop/embed-bridge.pl
       - run: prove -Inative-build/lib -Ilib -r xt
         env:
-          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
+          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge
       - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
         with:
           distribution: strawberry
@@ -88,7 +88,7 @@ jobs:
       - run: prove -lr t xt
       - run: prove -Inative-build/lib -Ilib -r xt
         env:
-          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge.pm
+          PSN_EXPECT_BRIDGE: native-build/lib/Perl/Standalone/Native/Bridge
 
   test-guest:
     uses: ./.github/workflows/guest.yaml

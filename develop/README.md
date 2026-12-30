@@ -7,7 +7,7 @@ a CPAN release.
 ## Run the example and tests
 
 Run from the repository root. The example uses the checked-in
-[bridge images](../lib/Perl/Standalone/Native/Bridge.pm).
+[bridge images](../lib/Perl/Standalone/Native/Bridge/).
 
 ```sh
 cc -O3 -shared -fPIC eg/reverse.c -o reverse.so
@@ -20,7 +20,7 @@ of the first command. See [Windows AMD64](windows.md) for the DLL lifetime
 and the Strawberry Perl requirements.
 
 The tests under `t/` need no compiler. On supported Perls,
-[`t/reverse.t`](../t/reverse.t) loads the prebuilt [example images](../t/lib/My/App/Images.pm)
+[`t/reverse.t`](../t/reverse.t) loads the prebuilt [example images](../t/lib/My/App/Images/)
 and calls `reverse` through the bundled bridge. Other Perls skip this test
 before loading the images. The bridge test under `xt/`
 builds a temporary library with two symbols and exercises both file
@@ -42,7 +42,7 @@ for target in arm64 amd64; do
   cpu=$target
   if [ "$target" = amd64 ]; then cpu=x86_64; fi
   cc -Os -std=c11 -ffreestanding -fno-stack-protector -bundle \
-    -arch "$cpu" -mmacosx-version-min=11.0 eg/reverse.c -o "native-build/reverse-darwin-$target"
+    -arch "$cpu" -mmacosx-version-min=11.0 eg/reverse.c -o "native-build/reverse-darwin_$target"
 done
 ```
 
@@ -70,28 +70,28 @@ for arch in amd64 arm arm64 i686; do
   esac
   "$cc" -Os -std=c11 -ffreestanding -fno-stack-protector -fPIC -shared -nostdlib \
     -Wl,-z,defs,-z,now,-z,relro,-z,noexecstack,--build-id=none,-s \
-    eg/reverse.c -o "native-build/reverse-linux-$arch"
+    eg/reverse.c -o "native-build/reverse-linux_$arch"
 done
 x86_64-w64-mingw32-gcc -Os -std=c11 -ffreestanding -fno-stack-protector -shared -nostdlib \
   -Wl,--entry,0,--no-insert-timestamp,--disable-auto-image-base,--dynamicbase,--nxcompat,-s \
-  eg/reverse.c -o native-build/reverse-windows-amd64.dll
+  eg/reverse.c -o native-build/reverse-windows_amd64.dll
 ```
 
-Collect all files in `native-build/` and regenerate the example module
-in a single invocation. Keep this fixture under `t/lib` so it stays out of
+Collect all files in `native-build/` and regenerate the example modules
+in a single invocation. Keep these fixtures under `t/lib` so it stays out of
 the installed library.
 
 ```sh
 perl -Ilib script/perl-standalone-native --module My::App::Images --output-dir t/lib \
-  --image darwin-amd64=native-build/reverse-darwin-amd64 \
-  --image darwin-arm64=native-build/reverse-darwin-arm64 \
-  --image freebsd-amd64=native-build/reverse-freebsd-amd64 \
-  --image freebsd-arm64=native-build/reverse-freebsd-arm64 \
-  --image linux-amd64=native-build/reverse-linux-amd64 \
-  --image linux-arm=native-build/reverse-linux-arm \
-  --image linux-arm64=native-build/reverse-linux-arm64 \
-  --image linux-i686=native-build/reverse-linux-i686 \
-  --image windows-amd64=native-build/reverse-windows-amd64.dll
+  --image darwin_amd64=native-build/reverse-darwin_amd64 \
+  --image darwin_arm64=native-build/reverse-darwin_arm64 \
+  --image freebsd_amd64=native-build/reverse-freebsd_amd64 \
+  --image freebsd_arm64=native-build/reverse-freebsd_arm64 \
+  --image linux_amd64=native-build/reverse-linux_amd64 \
+  --image linux_arm=native-build/reverse-linux_arm \
+  --image linux_arm64=native-build/reverse-linux_arm64 \
+  --image linux_i686=native-build/reverse-linux_i686 \
+  --image windows_amd64=native-build/reverse-windows_amd64.dll
 prove -lv t/reverse.t
 ```
 
@@ -105,32 +105,30 @@ on the C stack and holds 16,401 bytes. A check after the call cannot
 protect against a write past its end.
 
 ```perl
-my $library = Perl::Standalone::Native->load('./reverse.so');
+my $library = Perl::Standalone::Native->load_file('./reverse.so');
 my $reverse = $library->function('reverse');
 ```
 
 The loader resolves paths relative to the current directory. It keeps
-libraries mapped and caches functions per library. Only use trusted
+libraries mapped. Save each function reference for repeated calls. Only use trusted
 symbol names with the exact signature. Dynamic symbol lookup can also
 find functions in dependencies and cannot check their types.
 
 Use [perl-standalone-native](../script/perl-standalone-native) to distribute a
-library as Perl data. It produces a module with an `images()` function
-returning one entry per supplied target. This is the format of each
-entry, where `$bytes` holds the raw library for `$target`.
+library as Perl data. Each target module defines an `image()` function
+that returns a hash reference. The encoder uses this representation:
 
 ```perl
 use Compress::Zlib qw(compress);
-use Digest::SHA qw(sha256_hex);
 use MIME::Base64 qw(encode_base64);
 
-$images->{$target} = [sha256_hex($bytes), encode_base64(compress($bytes, 9))];
+my $image = { target => $target, data => encode_base64(compress($bytes, 9)) };
+my $lib = Perl::Standalone::Native->load_image($image);
 ```
 
-At runtime call `Perl::Standalone::Native->load($images)->function('reverse')`.
-The digest detects packaging errors. Trust must come from the distribution.
-Earlier images that linked the transform into a private bridge must be
-rebuilt as standalone libraries.
+Verify the binaries before packaging. At runtime, `load('My::App::Images')`
+selects the module using `Perl::Standalone::Native::target()` and checks
+the target declared in the image.
 
 ## Make a single-file application
 
@@ -143,16 +141,18 @@ including unrelated modules.
 ```sh
 stage=$(mktemp -d)
 perl -Ilib script/perl-standalone-native --module My::App::Images --output-dir "$stage/lib" eg/reverse.c
-mkdir -p "$stage/lib/Perl/Standalone/Native"
+target=$(perl -Ilib -MPerl::Standalone::Native -e 'print Perl::Standalone::Native::target()')
+mkdir -p "$stage/lib/Perl/Standalone/Native/Bridge"
+cp "lib/Perl/Standalone/Native/Bridge/$target.pm" "$stage/lib/Perl/Standalone/Native/Bridge/"
 cp lib/Perl/Standalone/Native.pm "$stage/lib/Perl/Standalone/"
-cp lib/Perl/Standalone/Native/Bridge.pm lib/Perl/Standalone/Native/Memfd.pm lib/Perl/Standalone/Native/Windows.pm "$stage/lib/Perl/Standalone/Native/"
+cp lib/Perl/Standalone/Native/Memfd.pm lib/Perl/Standalone/Native/Windows.pm "$stage/lib/Perl/Standalone/Native/"
 cp eg/embedded.pl "$stage/"
 (cd "$stage" && fatpack file embedded.pl > reverse.pl)
 perl "$stage/reverse.pl" hello
 ```
 
 For a portable script, replace the C source argument with one `--image`
-per target. The fatpacked script still needs a compatible Perl and any
+per target and copy the matching bridge files. The fatpacked script still needs a compatible Perl and any
 shared libraries required by the application code.
 
 ## Debug a bridge build locally

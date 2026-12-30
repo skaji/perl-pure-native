@@ -4,7 +4,6 @@ use warnings;
 use experimental qw(lexical_subs signatures);
 
 use Compress::Zlib qw(compress);
-use Digest::SHA qw(sha256_hex);
 use Exporter 'import';
 use File::Path qw(make_path);
 use File::Spec;
@@ -67,13 +66,13 @@ my sub pe ($bytes) {
 
 sub read_image ($target, $path) {
     die "Unknown image target '$target'\n"
-        unless $target =~ /\A(?:(?:linux|darwin|freebsd)-(?:amd64|arm64)|linux-(?:i686|arm)|windows-amd64)\z/;
+        unless $target =~ /\A(?:(?:linux|darwin|freebsd)_(?:amd64|arm64)|linux_(?:i686|arm)|windows_amd64)\z/;
     die "No library at $path\n" unless -f $path;
     open my $fh, '<:raw', $path or die "Open $path: $!\n";
     local $/;
     my $bytes = <$fh> // die "Read $path: $!\n";
     close $fh or die "Close $path: $!\n";
-    my ($os, $arch) = split /-/, $target;
+    my ($os, $arch) = split /_/, $target;
     if ($os eq 'linux' || $os eq 'freebsd') {
         die "Expected an ELF shared object for $target in $path\n" unless elf($bytes, $os, $arch);
     } elsif ($os eq 'darwin') {
@@ -84,33 +83,25 @@ sub read_image ($target, $path) {
     return $bytes;
 }
 
-sub write_module ($module, $root, $images, $header) {
+sub write_module ($module, $root, $target, $bytes, $header) {
     check_module($module);
-    my @parts = split /::/, $module;
-    my $name = pop @parts;
-    my $dir = File::Spec->catdir($root, @parts);
-    my $path = File::Spec->catfile($dir, "$name.pm");
+    die "Invalid image target" unless $target =~ /\A[a-z]+_[a-z0-9]+\z/;
+    my $dir = File::Spec->catdir($root, split /::/, $module);
+    my $path = File::Spec->catfile($dir, "$target.pm");
     make_path($dir);
     # Rename only after the complete file has been written successfully.
     my $fh = File::Temp->new(DIR => $dir);
     binmode $fh, ':raw' or die "Set binary mode for $path: $!\n";
-    print {$fh} "package $module;\nuse v5.24;\nuse warnings;\n\n",
-        $header, "sub images {\n    return {\n" or die "Write $path: $!\n";
-    for my $target (sort keys %$images) {
-        my $bytes = $images->{$target};
-        my $digest = sha256_hex($bytes);
-        my $compressed = compress($bytes, 9) // die "Compress image for $target\n";
-        my $data = encode_base64($compressed);
-        print {$fh} "        '$target' => ['$digest', <<'IMAGE'\n", $data, "IMAGE\n        ],\n"
-            or die "Write $path: $!\n";
-    }
-    print {$fh} "    };\n}\n\n1;\n" or die "Write $path: $!\n";
+    my $compressed = compress($bytes, 9) // die "Compress image for $target\n";
+    print {$fh} "package $module\::$target;\nuse v5.24;\nuse warnings;\n\n",
+        $header, "sub image {\n    return {\n        target => '$target',\n        data => <<'__IMAGE__',\n",
+        encode_base64($compressed), "__IMAGE__\n    };\n}\n\n1;\n" or die "Write $path: $!\n";
     close $fh or die "Close $path: $!\n";
     my $tmp = $fh->filename;
     chmod(0666 & ~umask, $tmp) or die "Set permissions for $path: $!\n" unless $^O eq 'MSWin32';
     rename $tmp, $path or die "Replace $path: $!\n";
     $fh->unlink_on_destroy(0);
-    say "Created $path (" . join(', ', sort keys %$images) . ")";
+    say "Created $path";
 }
 
 1;

@@ -9,7 +9,6 @@ use File::Temp ();
 
 use Perl::Standalone::Native;
 use Compress::Zlib qw(compress);
-use Digest::SHA qw(sha256_hex);
 use MIME::Base64 qw(encode_base64);
 
 my $bridge = 'Perl::Standalone::Native';
@@ -27,16 +26,21 @@ my $bytes = do {
     local $/;
     <$fh>;
 };
-my $digest = sha256_hex($bytes);
 my $data = encode_base64(compress($bytes));
-my $images = { $target => [$digest, $data] };
+my $image = { target => $target, data => $data };
 
-eval { $bridge->load("$dir/missing.so") };
+eval { $bridge->load_file("$dir/missing.so") };
 like $@, qr/No native library/, 'missing library';
-eval { $bridge->load({}) };
-like $@, qr/No native image/, 'unsupported target';
-for my $bad (['0' x 64, $data], [$digest, substr($data, 0, 20)]) {
-    eval { $bridge->load({ $target => $bad }) };
+eval { $bridge->load('../Bad') };
+like $@, qr/Invalid Perl module/, 'reject paths as module names';
+eval { $bridge->load_image({ target => 'other', data => 'bad' }) };
+like $@, qr/Expected native image for $target/, 'check target before decompression';
+for my $bad (undef, [], {}, { target => $target }, { target => $target, data => [] }) {
+    eval { $bridge->load_image($bad) };
+    like $@, qr/Invalid native image/, 'reject malformed image';
+}
+for my $bad ('invalid', substr($data, 0, 20), encode_base64(compress($bytes) . 'extra')) {
+    eval { $bridge->load_image({ target => $target, data => $bad }) };
     like $@, qr/Corrupt native image/, 'reject corrupt package before loading';
 }
 
@@ -46,7 +50,7 @@ my ($path, $invoke);
 {
     no warnings 'redefine';
     local *DynaLoader::dl_load_file = sub { $path = $_[0]; die "mapping prohibited\n" };
-    eval { $bridge->load($images, 'file') };
+    eval { $bridge->load_image($image, 'file') };
     like $@, qr/mapping prohibited/, 'dlopen failure propagates';
     ok !-e $path, 'failed load removes temporary image';
 }
@@ -59,7 +63,7 @@ my ($path, $invoke);
         is((stat $path)[2] & 0777, 0600, 'only the owner can access the image') unless $windows;
         return $load->(@_);
     };
-    $invoke = $bridge->load($images, 'file')->function('reverse');
+    $invoke = $bridge->load_image($image, 'file')->function('reverse');
 }
 if ($windows) {
     ok defined($path) && -f $path, 'mapped DLL remains available';
@@ -67,20 +71,34 @@ if ($windows) {
     ok defined($path) && !-e $path, 'temporary image removed immediately';
 }
 if (my $expected = $ENV{PSN_EXPECT_BRIDGE}) {
-    is abs_path($INC{'Perl/Standalone/Native/Bridge.pm'}), abs_path($expected), 'expected bridge module loaded';
+    is abs_path($INC{"Perl/Standalone/Native/Bridge/$target.pm"}), abs_path("$expected/$target.pm"), 'expected bridge module loaded';
 }
-is $bridge->load($images)->function('reverse'), $invoke, 'reuse installed operation';
-my $lib = $bridge->load($library);
+{
+    no warnings 'redefine';
+    my $load = \&DynaLoader::dl_load_file;
+    my $count = 0;
+    local *DynaLoader::dl_load_file = sub { ++$count; return $load->(@_) };
+    my $again = $bridge->load_image($image, 'file');
+    is $count, 1, 'load image again and keep the installed bridge';
+    is $again->function('reverse')->('abc'), 'cba', 'second mapping works';
+}
+my $lib = $bridge->load_file($library);
+{
+    no warnings 'redefine';
+    local *DynaLoader::dl_load_file = sub { die "second file load\n" };
+    eval { $bridge->load_file($library) };
+    like $@, qr/second file load/, 'load the same path again';
+}
 my $identity = $lib->function('identity');
 my $concat = $lib->function2('concat');
-is $lib->function2('concat'), $concat, 'reuse two-input binding';
+isnt $lib->function2('concat'), $concat, 'resolve a fresh binding';
 is $concat->("a\0b", "\xffc"), "a\0b\xffc", 'independent binary inputs';
 is $concat->('', ''), '', 'two empty inputs';
 is $concat->('', 'right'), 'right', 'empty first input';
 is $concat->('left', ''), 'left', 'empty second input';
 is length($concat->('a' x 16400, 'b')), 16401, 'combined output at capacity';
 is $concat->('a' x 16400, 'bb'), undef, 'combined output exceeds capacity';
-is $bridge->load($images)->function2('concat')->('a', 'b'), 'ab', 'two inputs from embedded image';
+is $bridge->load_image($image)->function2('concat')->('a', 'b'), 'ab', 'two inputs from embedded image';
 for my $args ([], ['a'], ['a', 'b', 'c']) {
     eval { $concat->(@$args) };
     like $@, qr/Expected two/, 'reject wrong argument count';
@@ -90,7 +108,7 @@ like $@, qr/Expected one/, 'single-input binding rejects a second argument';
 is $identity->('abc'), 'abc', 'second symbol';
 is $lib->function('reverse')->('abc'), 'cba', 'first symbol from disk';
 is $identity->('abc'), 'abc', 'independent bindings';
-is $bridge->load($library)->function('identity'), $identity, 'reuse library by path';
+isnt $lib->function('identity'), $identity, 'independent one-input bindings';
 eval { $lib->function('missing') };
 like $@, qr/Missing missing/, 'missing symbol';
 eval { $lib->function("reverse\0x") };
