@@ -3,7 +3,6 @@ use warnings;
 use experimental qw(lexical_subs signatures);
 
 use Compress::Zlib qw(uncompress);
-use Digest::SHA qw(sha256_hex);
 use File::Spec;
 use File::Temp ();
 use MIME::Base64 qw(decode_base64);
@@ -12,7 +11,7 @@ use Perl::Standalone::Native::CLI ();
 
 my $dir = File::Temp->newdir;
 my $root = "$dir/output dir";
-my $path = File::Spec->rel2abs("$root/My/App/Images.pm");
+my $path = File::Spec->rel2abs("$root/My/App/Images/linux_amd64.pm");
 
 my sub run (@args) {
     open local *STDOUT, '>', \my $output or die $!;
@@ -49,15 +48,15 @@ my sub pe ($cpu, $flags) {
 }
 
 my %libraries = (
-    'darwin-amd64'  => macho(0x01000007, 8),
-    'darwin-arm64'  => macho(0x0100000c, 6),
-    'freebsd-amd64' => elf(62, 1, 9),
-    'freebsd-arm64' => elf(183, 1, 9),
-    'linux-amd64'   => elf(62, 1),
-    'linux-i686'    => elf32(3, 1),
-    'linux-arm'     => elf32(40, 1, 0x05000400),
-    'linux-arm64'   => elf(183, 1),
-    'windows-amd64' => pe(0x8664, 0x2022),
+    'darwin_amd64'  => macho(0x01000007, 8),
+    'darwin_arm64'  => macho(0x0100000c, 6),
+    'freebsd_amd64' => elf(62, 1, 9),
+    'freebsd_arm64' => elf(183, 1, 9),
+    'linux_amd64'   => elf(62, 1),
+    'linux_i686'    => elf32(3, 1),
+    'linux_arm'     => elf32(40, 1, 0x05000400),
+    'linux_arm64'   => elf(183, 1),
+    'windows_amd64' => pe(0x8664, 0x2022),
 );
 my @targets = sort keys %libraries;
 my @args = ('--module', 'My::App::Images', '--output-dir', $root);
@@ -73,14 +72,15 @@ run(@args, map { ('--image', $_) } reverse @files);
 my $source = read_module();
 run(@args, map { ('--image', $_) } @files);
 is read_module(), $source, 'reproducible output regardless of input order';
-is_deeply [ $source =~ /^        '(.+?)' =>/mg ], \@targets, 'sorted targets';
-do $path or die $@ || $!;
-my $images = My::App::Images::images();
-is_deeply [ sort keys %$images ], \@targets, 'all requested targets';
+local @INC = ($root, @INC);
+ok !-e "$root/My/App/Images.pm", 'no parent module';
 for my $target (@targets) {
-    my ($digest, $data) = $images->{$target}->@*;
-    is $digest, sha256_hex($libraries{$target}), "$target digest";
-    is uncompress(decode_base64($data)), $libraries{$target}, "$target bytes";
+    require "My/App/Images/$target.pm";
+    my $module = "My::App::Images::$target";
+    my $image = $module->can('image')->();
+    is_deeply [sort keys %$image], [qw(data target)], "$target image fields";
+    is $image->{target}, $target, "$target name";
+    is uncompress(decode_base64($image->{data})), $libraries{$target}, "$target bytes";
 }
 
 for my $case (
@@ -89,10 +89,10 @@ for my $case (
     [qr/Usage/, '--image', $files[0], 'eg/reverse.c'],
     [qr/Invalid Perl module/, '--module', '../Other', '--image', $files[0]],
     [qr/Invalid Perl module/, '--module', "My::X;\ndie", '--image', $files[0]],
-    [qr/Expected --image/, '--image', 'linux-amd64'],
-    [qr/Unknown image target/, '--image', 'linux-x86=file'],
+    [qr/Expected --image/, '--image', 'linux_amd64'],
+    [qr/Unknown image target/, '--image', 'linux-amd64=file'],
     [qr/Duplicate target/, '--image', $files[0], '--image', $files[0]],
-    [qr/No library/, '--image', "linux-arm64=$dir/missing"],
+    [qr/No library/, '--image', "linux_arm64=$dir/missing"],
 ) {
     my ($error, @extra) = @$case;
     eval { run(@args, @extra) };
@@ -100,21 +100,21 @@ for my $case (
 }
 
 for my $case (
-    ['freebsd-arm64', elf(62, 1, 9)],
-    ['freebsd-amd64', elf(62, 1, 3)],
-    ['linux-amd64', elf(62, 1, 9)],
-    ['linux-i686', elf(3, 1)],
-    ['linux-i686', elf32(3, 3)],
-    ['linux-i686', substr(elf32(3, 1), 0, -1)],
-    ['linux-arm', elf32(40, 1, 0x05000200)],
-    ['linux-arm', elf32(3, 1)],
-    ['linux-arm64', elf(62, 1)],
-    ['linux-amd64', elf(62, 3)],
-    ['darwin-amd64', macho(0x0100000c, 6)],
-    ['darwin-arm64', macho(0x0100000c, 2)],
-    ['windows-amd64', pe(0xaa64, 0x2022)],
-    ['windows-amd64', pe(0x8664, 0x0022)],
-    ['windows-amd64', "MZ" . ("\xff" x 64)],
+    ['freebsd_arm64', elf(62, 1, 9)],
+    ['freebsd_amd64', elf(62, 1, 3)],
+    ['linux_amd64', elf(62, 1, 9)],
+    ['linux_i686', elf(3, 1)],
+    ['linux_i686', elf32(3, 3)],
+    ['linux_i686', substr(elf32(3, 1), 0, -1)],
+    ['linux_arm', elf32(40, 1, 0x05000200)],
+    ['linux_arm', elf32(3, 1)],
+    ['linux_arm64', elf(62, 1)],
+    ['linux_amd64', elf(62, 3)],
+    ['darwin_amd64', macho(0x0100000c, 6)],
+    ['darwin_arm64', macho(0x0100000c, 2)],
+    ['windows_amd64', pe(0xaa64, 0x2022)],
+    ['windows_amd64', pe(0x8664, 0x0022)],
+    ['windows_amd64', "MZ" . ("\xff" x 64)],
 ) {
     my ($target, $bytes) = @$case;
     write_file("$dir/invalid", $bytes);
@@ -123,6 +123,6 @@ for my $case (
 }
 is read_module(), $source, 'invalid input leaves the existing module intact';
 run(@args, '--image', $files[0]);
-unlike read_module(), qr/linux-amd64/, 'a new invocation replaces the entire target set';
+is read_module(), $source, 'writing another target preserves existing modules';
 
 done_testing;

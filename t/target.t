@@ -43,20 +43,20 @@ if (${^TAINT}) {
     local *POSIX::uname = sub { return ('', '', '', '', $machine) };
     like target_or_error('linux'), qr/^Unsupported native CPU: riscv64/, 'machine architecture';
     $machine = 'amd64';
-    is target_or_error('freebsd'), 'freebsd-amd64', 'FreeBSD amd64';
+    is target_or_error('freebsd'), 'freebsd_amd64', 'FreeBSD amd64';
     $machine = 'arm64';
-    is target_or_error('freebsd'), 'freebsd-arm64', 'FreeBSD arm64';
+    is target_or_error('freebsd'), 'freebsd_arm64', 'FreeBSD arm64';
 
     my %small = (ptrsize => 4, sizesize => 4);
     my $arm = 'arm-linux-gnueabihf-thread-multi-64int';
-    is target_or_error('linux', %small, archname => $arm), 'linux-arm', 'armhf on a 64-bit kernel';
+    is target_or_error('linux', %small, archname => $arm), 'linux_arm', 'armhf on a 64-bit kernel';
     like target_or_error('linux', %small, archname => 'arm-linux-gnueabi'),
         qr/^Unsupported native CPU/, 'reject soft-float ARM';
     $machine = 'x86_64';
     my $x86 = 'i686-linux-gnu-thread-multi-64int';
-    is target_or_error('linux', %small, archname => $x86), 'linux-i686', 'i686 with 64-bit integers';
+    is target_or_error('linux', %small, archname => $x86), 'linux_i686', 'i686 with 64-bit integers';
     is target_or_error('linux', %small, archname => 'i686-linux', uvsize => 4, byteorder => '1234'),
-        'linux-i686', 'i686 with 32-bit integers';
+        'linux_i686', 'i686 with 32-bit integers';
     like target_or_error('linux', %small, archname => 'x86_64-linux-gnux32'),
         qr/^Unsupported native CPU/, 'reject x32';
     like target_or_error('freebsd', %small, archname => 'i686-freebsd'),

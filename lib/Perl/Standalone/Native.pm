@@ -7,7 +7,6 @@ our $TRIAL = 0;
 
 use Config;
 use Compress::Raw::Zlib qw(Z_STREAM_END);
-use Digest::SHA qw(sha256_hex);
 use DynaLoader ();
 use MIME::Base64 qw(decode_base64);
 use POSIX ();
@@ -61,24 +60,24 @@ sub target () {
         die "$error: expected MSWin32-x64-multi-thread, got $Config{archname}"
             unless $Config{archname} =~ /\AMSWin32-x64-multi-thread\b/;
         die "$error: usemultiplicity is disabled" unless $Config{usemultiplicity};
-        return 'windows-amd64';
+        return 'windows_amd64';
     }
 
     # A 32-bit Perl can run on a 64-bit kernel. Do not use uname to
     # select its bridge or assume that every ARM Perl uses hard float.
     if ($ptrsize == 4) {
-        return 'linux-i686' if $Config{archname} =~ /\Ai686-linux\b/;
-        return 'linux-arm' if $Config{archname} =~ /\Aarm(?:v[78]l)?-linux-(?:gnu|musl)eabihf\b/;
+        return 'linux_i686' if $Config{archname} =~ /\Ai686-linux\b/;
+        return 'linux_arm' if $Config{archname} =~ /\Aarm(?:v[78]l)?-linux-(?:gnu|musl)eabihf\b/;
         die "Unsupported native CPU: $Config{archname}";
     }
 
     # Only these OS and CPU pairs have bundled bridge images. Normalize
-    # uname's architecture names to the keys used in Bridge.pm.
+    # uname's architecture names to the bridge module names.
     die "Unsupported native platform: $^O" unless $^O eq 'linux' || $^O eq 'darwin' || $^O eq 'freebsd';
     my $machine = (POSIX::uname())[4] // 'unknown';
     my $arch = $machine =~ /\A(?:x86_64|amd64)\z/ ? 'amd64'
              : $machine =~ /\A(?:arm64|aarch64)\z/ ? 'arm64' : die "Unsupported native CPU: $machine";
-    return "$^O-$arch";
+    return $^O . "_$arch";
 }
 
 my sub write_image ($fh, $bytes) {
@@ -107,7 +106,7 @@ my sub load_memfd ($bytes) {
     return { lib => $lib, path => $path, fh => $fh };
 }
 
-my sub load_file ($bytes) {
+my sub load_tempfile ($bytes) {
     if ($^O eq 'MSWin32') {
         require Perl::Standalone::Native::Windows;
         return Perl::Standalone::Native::Windows::load($bytes, \&write_image);
@@ -134,31 +133,40 @@ sub _collect {
         || (@_ == 2 && (!defined($input2) || ref($input2) || utf8::is_utf8($input2)));
 }
 
-my sub load_image ($digest, $encoded, $mode) {
-    my $compressed = decode_base64($encoded);
+my sub module_image ($prefix, $target) {
+    die "Invalid Perl module name" unless defined($prefix) && !ref($prefix)
+        && $prefix =~ /\A[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*\z/;
+    my $module = "$prefix\::$target";
+    (my $file = "$module.pm") =~ s{::}{/}g;
+    require $file;
+    my $image = $module->can('image') or die "Missing image() in $module";
+    return scalar $image->();
+}
+
+# DynaLoader keeps the mapping until explicitly unloaded. Retain the
+# descriptor even after failed symbol lookup because dlopen may remember
+# /proc/self/fd/N after that number is recycled.
+my @memfds;
+my sub map_image ($image, $target, $mode) {
+    die "Invalid native image" unless ref($image) eq 'HASH'
+        && defined($image->{target}) && !ref($image->{target});
+    die "Expected native image for $target, got $image->{target}" unless $image->{target} eq $target;
+    my $data = $image->{data};
+    die "Invalid native image data" unless defined($data) && !ref($data) && length($data);
+    my $compressed = decode_base64($data);
     my $stream = Compress::Raw::Zlib::Inflate->new or die "Cannot initialize native image decompressor";
     my $bytes = '';
     die "Corrupt native image" unless $stream->inflate($compressed, $bytes) == Z_STREAM_END
-        && !length($compressed) && length($bytes) && sha256_hex($bytes) eq $digest;
+        && !length($compressed) && length($bytes);
 
     my $handle;
     if ($mode eq 'auto' && $^O eq 'linux') {
         local $@;
         $handle = eval { load_memfd($bytes) };
     }
-    return $handle // load_file($bytes);
-}
-
-# Only pass trusted images built into the application. The digest catches
-# packaging errors and identifies a loaded image. It cannot establish trust.
-my %loaded;
-my sub embedded ($images, $target, $mode) {
-    my $image = $images->{$target} or die "No native image for $target";
-    my ($digest, $encoded) = $image->@*;
-    die "Invalid native digest" unless $digest =~ /\A[0-9a-f]{64}\z/;
-    # Retain each mapping and its fd even if symbol lookup fails. dlopen
-    # can cache /proc/self/fd/N by name after that descriptor is recycled.
-    return $loaded{$digest} //= load_image($digest, $encoded, $mode);
+    $handle //= load_tempfile($bytes);
+    push @memfds, $handle->{fh} if $handle->{fh};
+    return $handle;
 }
 
 my sub find_symbol ($handle, $name) {
@@ -167,8 +175,8 @@ my sub find_symbol ($handle, $name) {
 }
 
 my sub install_bridge ($target, $mode) {
-    require Perl::Standalone::Native::Bridge;
-    my $handle = embedded(Perl::Standalone::Native::Bridge::images(), $target, $mode);
+    my $image = module_image('Perl::Standalone::Native::Bridge', $target);
+    my $handle = map_image($image, $target, $mode);
     my $symbol = 'bridge_v2_' . ($Config{usemultiplicity} ? 'multi' : 'single');
     $symbol .= '_wide' if $^V ge v5.40.0;
     my $addr = find_symbol($handle, $symbol);
@@ -176,38 +184,47 @@ my sub install_bridge ($target, $mode) {
         || die "Cannot register $symbol";
 }
 
-my sub from_path ($source) {
+my sub check_target ($mode) {
+    die "Unknown native loader" unless $mode eq 'auto' || $mode eq 'file';
+    return target();
+}
+
+my sub library ($class, $handle, $target, $mode) {
+    state $invoke;
+    $invoke //= install_bridge($target, $mode);
+    return bless { handle => $handle, invoke => $invoke }, $class;
+}
+
+sub load ($class, $prefix, $mode = 'auto') {
+    my $target = check_target($mode);
+    my $image = module_image($prefix, $target);
+    return library($class, map_image($image, $target, $mode), $target, $mode);
+}
+
+sub load_image ($class, $image, $mode = 'auto') {
+    my $target = check_target($mode);
+    return library($class, map_image($image, $target, $mode), $target, $mode);
+}
+
+sub load_file ($class, $source, $mode = 'auto') {
+    my $target = check_target($mode);
     require Cwd;
     die "Expected a library path" if !defined($source) || ref($source) || $source =~ /\0/;
     my $path = Cwd::abs_path($source);
     die "No native library at $source" unless defined($path) && -f $path;
-    return $loaded{$path} if $loaded{$path};
     my $lib = DynaLoader::dl_load_file($path, 0) or die "Load $path: " . loader_error();
-    return $loaded{$path} = { lib => $lib, path => $path };
-}
-
-sub load ($class, $source, $mode = 'auto') {
-    die "Unknown native loader" unless $mode eq 'auto' || $mode eq 'file';
-    my $target = target();
-    my $handle = ref($source) eq 'HASH'
-        ? embedded($source, $target, $mode)
-        : from_path($source);
-    state $invoke;
-    $invoke //= install_bridge($target, $mode);
-    return bless { handle => $handle, invoke => $invoke }, $class;
+    return library($class, { lib => $lib, path => $path }, $target, $mode);
 }
 
 my sub bind_function ($self, $name, $inputs) {
     die "Native DLL unavailable during teardown" if $^O eq 'MSWin32' && ${^GLOBAL_PHASE} eq 'DESTRUCT';
     die "Invalid native function" unless defined($name) && !ref($name)
         && $name =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
-    my $calls = $self->{handle}{calls}{$inputs} //= {};
-    return $calls->{$name} if $calls->{$name};
     # J follows UV width. L always packs four bytes in native order.
     my $binding_bytes = pack($Config{ptrsize} == 4 ? 'LC' : 'JC', find_symbol($self->{handle}, $name), $inputs);
     my $invoke = $self->{invoke};
     my $expected = $inputs == 1 ? "one argument" : "two arguments";
-    return $calls->{$name} = sub {
+    return sub {
         die "Expected $expected for $name" unless @_ == $inputs;
         # DLL references may already have been released by global destruction.
         die "Native DLL unavailable during teardown" if $^O eq 'MSWin32' && ${^GLOBAL_PHASE} eq 'DESTRUCT';
@@ -239,16 +256,15 @@ Build a module for the current host with the installed command.
 Call the function from Perl with C<lib> in C<@INC>.
 
   use v5.24;
-  use My::App::Images;
   use Perl::Standalone::Native;
 
-  my $lib = Perl::Standalone::Native->load(My::App::Images::images());
+  my $lib = Perl::Standalone::Native->load('My::App::Images');
   my $reverse = $lib->function('reverse');
   say $reverse->('hello');  # olleh
 
 Alternatively, load a shared library directly.
 
-  my $lib = Perl::Standalone::Native->load('./reverse.so');
+  my $lib = Perl::Standalone::Native->load_file('./reverse.so');
 
 =head1 DESCRIPTION
 
@@ -267,22 +283,46 @@ native code. A wrong signature or an incompatible ABI can crash Perl.
 
 =head2 load
 
-  my $lib = Perl::Standalone::Native->load($path);
-  my $lib = Perl::Standalone::Native->load($images, 'file');
+  my $lib = Perl::Standalone::Native->load('My::App::Images');
 
-Supply a path to a shared library or a hash reference mapping platform
-names such as C<darwin-arm64> to array references containing a SHA-256
-hex digest and the Base64-encoded zlib-compressed library. The digest
-checks for packaging errors. It cannot establish trust.
+The loader appends the current target and requires only that module,
+for example C<My::App::Images::linux_amd64>. Use a trusted C<@INC>.
+When bundling a script, include the application and
+C<Perl::Standalone::Native::Bridge> modules for each desired target.
+No parent image module is needed.
 
+=head2 load_image
+
+  use My::App::Images::linux_amd64;
+  my $image = My::App::Images::linux_amd64::image();
+  my $lib = Perl::Standalone::Native->load_image($image);
+
+C<image()> returns a hash reference with C<target> and C<data>.
+The target must match C<Perl::Standalone::Native::target()>.
+The data is a zlib-compressed library encoded in Base64. Verify the
+provenance and contents of the library before packaging it.
+
+=head2 load_file
+
+  my $lib = Perl::Standalone::Native->load_file('./reverse.so');
+
+Relative paths are resolved from the working directory.
+
+=head2 Loading and lifetime
+
+All three methods accept an optional second argument, C<auto> or C<file>.
 On Linux amd64 and arm64, the default C<auto> loader tries a memfd for
 embedded images, including the bridge, and falls back to a temporary file.
 FreeBSD, macOS and 32-bit Linux use temporary files under C</tmp>, which
 must allow executable mappings. Use C<file>
-to skip the memfd attempt before the first load. Paths are opened
-directly and relative paths are resolved from the working directory.
-The loader caches libraries by absolute path or image digest. Loading
-and symbol lookup raise exceptions on failure.
+to skip the memfd attempt. The bridge is installed once, using the
+mode of the first successful load.
+
+Load each library once and keep the returned object or function references.
+Each load asks the system loader to map the library again. Mappings stay
+alive for the interpreter's lifetime, even after the object goes out of
+scope. Each call to C<function> or C<function2> resolves the symbol again.
+Loading and symbol lookup raise exceptions on failure.
 
 On Windows, embedded DLLs stay in temporary directories while mapped.
 Use a trusted private temporary directory. The loader attempts cleanup
@@ -341,7 +381,7 @@ checks cannot guarantee that a new Perl ABI will work.
 =head1 SEE ALSO
 
 L<perl-standalone-native> compiles a C source file for the current host or
-packages prebuilt libraries for several platforms in one Perl module.
+packages prebuilt libraries for several platforms in separate Perl modules.
 
 For C functions with other signatures, these foreign function interfaces
 let you declare the argument and return types in Perl.

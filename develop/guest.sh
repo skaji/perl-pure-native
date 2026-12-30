@@ -12,7 +12,7 @@ fi
 if [ "$phase" = ci ]; then
     prove -lr t xt
 fi
-export PSN_EXPECT_BRIDGE=native-build/lib/Perl/Standalone/Native/Bridge.pm
+export PSN_EXPECT_BRIDGE=native-build/lib/Perl/Standalone/Native/Bridge
 if [ "$phase" = verify ]; then
     prove -Inative-build/lib -Ilib -r t xt
 else

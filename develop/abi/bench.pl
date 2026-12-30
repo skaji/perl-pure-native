@@ -3,7 +3,7 @@ use warnings;
 use Time::HiRes qw(clock_gettime CLOCK_MONOTONIC);
 use Perl::Standalone::Native;
 
-my $bundled = Perl::Standalone::Native->load('./reverse.so')->function('reverse');
+my $bundled = Perl::Standalone::Native->load_file('./reverse.so')->function('reverse');
 require './develop/abi/direct.pl';
 require './develop/abi/channel.pl';
 my @jobs = (['bundled', $bundled], ['direct', \&Experiment::run], map { [$_, Channel::connect_local($_)] } qw(sync worker));

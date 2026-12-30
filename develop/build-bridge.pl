@@ -33,7 +33,7 @@ my $cpu = $arch eq 'amd64' ? 'x86_64' : 'arm64';
 my $prefix = $linux && $arch ne $host ? "$triples{$arch}-" : '';
 my $cc = $ENV{CC} // ($windows || $prefix ? $prefix . 'gcc' : 'cc');
 my $dir = File::Temp->newdir;
-my $target = $windows ? 'windows-amd64' : "$^O-$arch";
+my $target = $windows ? 'windows_amd64' : $^O . "_$arch";
 make_path('native-build');
 
 my sub run (@args) {
