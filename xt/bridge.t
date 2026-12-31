@@ -6,6 +6,7 @@ use Test::More;
 use Config;
 use Cwd qw(abs_path);
 use File::Temp ();
+use Scalar::Util qw(weaken);
 
 use Perl::Standalone::Native;
 use Compress::Zlib qw(compress);
@@ -127,6 +128,17 @@ for my $bad (undef, [], "\x{100}") {
     like $@, qr/requires bytes/, 'reject invalid second input';
     is $concat->('a', 'b'), 'ab', 'recover after rejecting either input';
     is $invoke->('ab'), 'ba', 'recover from callback exception';
+}
+
+{
+    my $weak;
+    {
+        my $bad = [];
+        weaken($weak = $bad);
+        eval { $concat->('a', $bad) };
+        like $@, qr/requires bytes/, 'callback rejects a reference';
+    }
+    ok !defined($weak), 'unwinding the callback releases the rejected argument';
 }
 
 {

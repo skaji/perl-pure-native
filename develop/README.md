@@ -184,7 +184,7 @@ all user libraries. The loader selects one using Perl's multiplicity
 setting and the change in the return type of `Perl_call_pv` in Perl 5.40.
 The module requires Perl 5.24 or later. Development releases and newer
 stable releases use the same [ABI checks](../lib/Perl/Standalone/Native.pm).
-Taint mode and builds advertising `-DPERL_RC_STACK` are excluded.
+Taint mode is excluded.
 
 The binding assumes that `DynaLoader::dl_find_symbol` returns the numeric
 address of the function on these platforms. Perl packs the address at
@@ -195,7 +195,15 @@ function pointer.
 Perl localizes the binding, both inputs and the output for nested calls.
 The XSUB reuses the caller's stack mark to invoke `_collect`, then uses
 the input count in the binding to select the C function type and pass
-the validated inputs. No interpreter structures are dereferenced.
+the validated inputs. On builds with `-DPERL_RC_STACK`, Perl wraps the
+ordinary XSUB installed by `DynaLoader::dl_install_xsub`. The wrapper
+copies the argument pointers and adjusts the mark, so the same bridge
+can pass them to `_collect` on either stack.
+
+To test this path, build Perl with `-Accflags=-DPERL_RC_STACK` and run
+`PSN_REQUIRE_BRIDGE=1 prove -lr t xt` with that Perl first on `PATH`.
+
+The bridge does not dereference interpreter structures.
 Passing the checks does not guarantee compatibility with a new Perl
 release. A crash cannot be caught with `eval`.
 
